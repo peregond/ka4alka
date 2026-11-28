@@ -147,7 +147,7 @@ fun ComputerScreen(vm: AppViewModel) {
                         Text(if (state.scanning) "Ищем компьютеры в сети…" else if (state.found.isEmpty()) "Найденные компьютеры" else "Найдено:", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         RoundButton(Icons.Filled.Refresh, "Искать ещё раз", onClick = { vm.scanForComputers() })
                     }
-                    if (state.found.isNotEmpty()) LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 56.dp, vertical = 8.dp)) {
+                    if (state.found.isNotEmpty()) LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
                         items(state.found) { ip -> Chip(ip, selected = address == ip, onClick = { address = ip }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,6 +212,21 @@ fun LinkTipDialog(vm: AppViewModel) {
                 PillButton("Настроить", onClick = { vm.closeLinkTip(setup = true) }, primary = true)
                 PillButton("Не сейчас", onClick = { vm.closeLinkTip() })
                 PillButton("Не напоминать", onClick = { vm.closeLinkTip(hideForever = true) })
+            }
+        }
+    }
+}
+
+/** Asked when Back is pressed on the first page, so a stray press does not throw the viewer out of the app. */
+@Composable
+fun ExitDialog(onStay: () -> Unit, onLeave: () -> Unit) {
+    Dialog(onDismissRequest = onStay, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(KD.surface).padding(32.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Выйти из приложения?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text("Загрузки продолжатся в фоне.", color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton("Остаться", onClick = onStay, primary = true)
+                PillButton("Выйти", onClick = onLeave)
             }
         }
     }
