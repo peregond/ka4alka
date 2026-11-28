@@ -82,9 +82,10 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize().padding(start = 84.dp).graphicsLayer {
-                val shift = 70.dp.toPx() * railProgress
-                translationX = shift; alpha = 1f - 0.55f * railProgress
-                scaleX = 1f - 0.04f * railProgress; scaleY = scaleX
+                // Shrinks towards the right-hand edge, so the page never slides off the screen: its left edge makes room for the open menu.
+                val room = 150.dp.toPx() * railProgress
+                alpha = 1f - 0.55f * railProgress
+                scaleX = if (size.width > 0f) 1f - room / size.width else 1f; scaleY = scaleX
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
             },
         ) {
