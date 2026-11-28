@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -146,8 +147,10 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boo
             .clip(RoundedCornerShape(32.dp))
             .background(if (open) Color(0xF2171D1A) else Color.Transparent)
             // Focus enters the menu only by stepping left from the page (or when the page changes), never by pressing up or down at the page's edge.
+            .onFocusChanged { onFocus(it.hasFocus) }
             .focusProperties { enter = { direction -> if (direction == FocusDirection.Left || direction == FocusDirection.Enter) FocusRequester.Default else FocusRequester.Cancel } }
-            .onFocusChanged { onFocus(it.hasFocus) },
+            // The group is what the entry rule belongs to; without it the rule would apply to the buttons inside, which it cannot guard.
+            .focusGroup(),
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The app's own icon and name sit above the menu.
