@@ -137,6 +137,7 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boolean) -> Unit) {
     val width by animateDpAsState(if (open) 250.dp else 72.dp, label = "railWidth")
