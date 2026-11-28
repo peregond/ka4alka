@@ -66,6 +66,9 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     val hero = remember(library) { Shelves.hero(library) }
     val shelves = remember(library) { Shelves.home(library) }
     val update by vm.update.collectAsStateWithLifecycleCompat()
+    val entries by vm.continueWatching.collectAsStateWithLifecycleCompat()
+    // Cards of what the viewer started, with the entry that resumes it; a title the library no longer has is left out.
+    val resume = remember(entries, library) { entries.mapNotNull { e -> library[e.mediaId]?.let { it to e } } }
     val memory = LocalPageMemory.current
     val listState = memory.list("home")
     // Taking focus must not leave the page scrolled past the top of the banner.
@@ -75,6 +78,16 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(30.dp)) {
         if (update is UpdateUi.Available) item { UpdateBanner(vm, update as UpdateUi.Available) }
         if (hero.isNotEmpty()) item { HeroBanner(vm, hero, heroH) }
+        if (resume.isNotEmpty()) item(key = "continue") {
+            Column {
+                SectionTitle("Продолжить просмотр")
+                LazyRow(Modifier.bleed(0.dp), state = memory.list("home:continue"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+                    items(resume, key = { it.second.mediaId }) { (title, entry) ->
+                        PosterCard(title, onClick = { vm.resumeWatching(entry) }, page = "home", group = "continue", progress = entry.progress, caption = remainingLabel(entry))
+                    }
+                }
+            }
+        }
         items(shelves, key = { it.id }) { shelf ->
             Column {
                 SectionTitle(shelf.title)
@@ -167,4 +180,11 @@ private fun HeroText(item: Title) {
         }
         Text(item.description, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).fillMaxWidth(0.5f))
     }
+}
+
+/** "Осталось 42 мин" under a continue-watching card; just the percentage while the length is unknown. */
+fun remainingLabel(entry: cc.ka4alka.tv.ContinueEntry): String {
+    if (entry.durationMs <= 0) return "Продолжить"
+    val left = ((entry.durationMs - entry.positionMs) / 60_000).coerceAtLeast(1)
+    return if (left >= 60) "Осталось ${left / 60} ч ${left % 60} мин" else "Осталось $left мин"
 }

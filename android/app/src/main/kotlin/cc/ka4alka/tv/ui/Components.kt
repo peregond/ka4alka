@@ -141,7 +141,7 @@ fun Poster(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCo
 
 /** A catalog card: poster with the rating in the corner, title and year below. */
 @Composable
-fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 150, page: String? = null, group: String = "") {
+fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 150, page: String? = null, group: String = "", progress: Float? = null, caption: String? = null) {
     // With a page name the card is remembered: coming back to the page puts the focus on the card the viewer left.
     val memory = LocalPageMemory.current
     val requester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -156,9 +156,13 @@ fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier,
             Poster(title.poster, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
             val rating = title.rating
             if (rating != null) RatingBadge(rating, title.ratingSource ?: "", Modifier.align(Alignment.TopEnd).padding(8.dp))
+            // How far the viewer got, as a thin bar along the bottom of the poster.
+            if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Color(0x99000000))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0.03f, 1f)).height(6.dp).background(KD.accent))
+            }
         }
         Text(title.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp, start = 2.dp))
-        Text(if (title.year > 0) title.year.toString() else "", color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp))
+        Text(caption ?: if (title.year > 0) title.year.toString() else "", color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp))
     }
 }
 

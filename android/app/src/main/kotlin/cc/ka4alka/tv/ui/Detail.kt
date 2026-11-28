@@ -112,6 +112,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
 
 @Composable
 private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Releases?) {
+    val resumeEntry = vm.continueWatching.collectAsStateWithLifecycleCompat().value.firstOrNull { it.mediaId == title.id }
     val best = (releases as? Releases.Loaded)?.items?.firstOrNull { it.recommended } ?: (releases as? Releases.Loaded)?.items?.firstOrNull { !it.poor && it.seeds > 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Poster(title.poster, Modifier.width(240.dp).height(360.dp), RoundedCornerShape(18.dp))
@@ -125,7 +126,8 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (best != null) PillButton("Смотреть · ${best.qualityLabel}", onClick = { vm.watch(title, best) }, icon = Icons.Filled.PlayArrow, primary = true)
+                if (resumeEntry != null) PillButton("Продолжить · ${remainingLabel(resumeEntry)}", onClick = { vm.resumeWatching(resumeEntry) }, icon = Icons.Filled.PlayArrow, primary = true)
+                if (best != null) PillButton("Смотреть · ${best.qualityLabel}", onClick = { vm.watch(title, best) }, icon = Icons.Filled.PlayArrow, primary = resumeEntry == null)
                 else PillButton(if (releases is Releases.Loaded) "Нет раздач" else "Ищем раздачи…", onClick = {}, icon = Icons.Filled.PlayArrow, primary = true, enabled = false)
                 RoundButton(if (saved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (saved) "Убрать из сохранённого" else "В сохранённое", onClick = { vm.toggleSaved(title.id) }, active = saved)
             }

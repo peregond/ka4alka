@@ -62,7 +62,7 @@ sealed interface Playback {
     data object Idle : Playback
     data class Preparing(val title: String, val release: String, val seconds: Int, val peers: Int) : Playback
     data class ChooseFile(val title: Title, val downloadId: String, val files: List<VideoFile>) : Playback
-    data class Playing(val title: String, val url: String, val downloadId: String, val resumeKey: String) : Playback
+    data class Playing(val title: String, val url: String, val downloadId: String, val resumeKey: String, val mediaId: String? = null, val fileIndex: Int = 0) : Playback
     data class Failed(val message: String) : Playback
 }
 
@@ -320,7 +320,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         stream = opened
         val started = StreamServer(opened)
         server = started
-        playback.value = Playback.Playing(title, started.url, downloadId, "$downloadId:${file.index}")
+        playback.value = Playback.Playing(title, started.url, downloadId, "$downloadId:${file.index}", mediaId, file.index)
     }
 
     private fun closeStream() {
@@ -336,8 +336,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         playback.value = Playback.Idle
     }
 
-    fun savePosition(key: String, millis: Long) = app.prefs.setPosition(key, millis)
     fun position(key: String): Long = app.prefs.position(key)
+
+    /** What the viewer was in the middle of, newest first; the home page shows it as the first shelf. */
+    val continueWatching = MutableStateFlow(app.prefs.continueList)
+
+    /** Remembers where playback is: for resuming, and as a "continue watching" card until the film is nearly over. */
+    fun saveProgress(state: Playback.Playing, position: Long, duration: Long) {
+        app.prefs.setPosition(state.resumeKey, position)
+        val id = state.mediaId ?: return
+        val others = continueWatching.value.filterNot { it.mediaId == id }
+        val finished = duration > 0 && position >= duration * 0.95
+        val next = if (finished || position < 30_000) others
+        else (listOf(ContinueEntry(id, state.downloadId, state.fileIndex, state.title, position, duration, System.currentTimeMillis())) + others).take(12)
+        if (next != continueWatching.value) { continueWatching.value = next; app.prefs.continueList = next }
+    }
+
+    /** Plays a "continue watching" card: the same file of the same download, from where it stopped. */
+    fun resumeWatching(entry: ContinueEntry) {
+        playbackJob?.cancel()
+        playback.value = Playback.Preparing(entry.title, "", 0, 0)
+        if (current !is Screen.Player) stack.add(Screen.Player)
+        playbackJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                app.ensureEngine()
+                val state = app.engine.state(entry.downloadId)
+                    ?: throw IllegalStateException("Эта загрузка удалена из очереди. Открой карточку и выбери раздачу заново.")
+                if (state.record.paused) app.engine.resumeDownload(entry.downloadId)
+                val started = System.currentTimeMillis()
+                var files = app.engine.videoFiles(entry.downloadId)
+                while (isActive && files.isEmpty()) {
+                    if (System.currentTimeMillis() - started > 60_000) throw IllegalStateException("Список файлов раздачи пока не получен. Попробуй ещё раз чуть позже.")
+                    delay(500)
+                    files = app.engine.videoFiles(entry.downloadId)
+                }
+                startStream(entry.title, entry.downloadId, files.firstOrNull { it.index == entry.fileIndex } ?: files.maxBy { it.size }, entry.mediaId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                playback.value = Playback.Failed(e.message ?: "Не удалось продолжить просмотр")
+            }
+        }
+    }
 
     // ---- updates
 
