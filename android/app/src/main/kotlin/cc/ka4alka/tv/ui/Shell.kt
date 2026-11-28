@@ -130,6 +130,8 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
                 Text(note, color = Color.White, style = MaterialTheme.typography.titleSmall)
             }
         }
+        // Posters that scroll to the left edge fade out under the menu instead of being cut off.
+        Box(Modifier.fillMaxHeight().width(LEFT_INSET + 40.dp).background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color.Transparent))))
         // The rail stays on every page (also on a title page), so the left strip is never empty.
         Rail(vm, screen, railFocused) { railFocused = it }
     }

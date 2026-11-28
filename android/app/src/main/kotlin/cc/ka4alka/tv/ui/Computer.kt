@@ -147,7 +147,7 @@ fun ComputerScreen(vm: AppViewModel) {
                         Text(if (state.scanning) "Ищем компьютеры в сети…" else if (state.found.isEmpty()) "Найденные компьютеры" else "Найдено:", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         RoundButton(Icons.Filled.Refresh, "Искать ещё раз", onClick = { vm.scanForComputers() })
                     }
-                    if (state.found.isNotEmpty()) LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 56.dp, vertical = 8.dp)) {
+                    if (state.found.isNotEmpty()) LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
                         items(state.found) { ip -> Chip(ip, selected = address == ip, onClick = { address = ip }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

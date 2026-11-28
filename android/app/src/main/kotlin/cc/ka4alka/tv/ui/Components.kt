@@ -183,11 +183,17 @@ fun formatEta(seconds: Long?): String = when {
     else -> "осталось меньше минуты"
 }
 
-/** Lets a row run to the screen edges while its first item still lines up with the page margin (the parent clips at its padding). */
+/**
+ * Lets a row run to the screen edges: [margin] on the right, and on the left as far as the screen edge, under the menu strip (the shell's page starts [LEFT_INSET] from the edge).
+ * The row's content padding at the start must be the page margin plus [LEFT_INSET], so the first item still lines up with the page margin.
+ * Posters then slide away under the menu instead of being cut off in the middle of the screen.
+ */
+val LEFT_INSET = 84.dp
 fun Modifier.bleed(margin: androidx.compose.ui.unit.Dp): Modifier = this.then(
     Modifier.layout { measurable, constraints ->
-        val extra = margin.roundToPx()
-        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * extra))
-        layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+        val left = (margin + LEFT_INSET).roundToPx()
+        val right = margin.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + left + right))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-left, 0) }
     },
 )
