@@ -138,9 +138,9 @@ fun Poster(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCo
 
 /** A catalog card: poster with the rating in the corner, title and year below. */
 @Composable
-fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 176) {
+fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 150) {
     Column(modifier.width(width.dp)) {
-        Focusable(onClick = onClick, modifier = Modifier.width(width.dp).height((width * 3 / 2).dp), shape = RoundedCornerShape(20.dp)) {
+        Focusable(onClick = onClick, modifier = Modifier.width(width.dp).height((width * 3 / 2).dp), shape = RoundedCornerShape(16.dp)) {
             Poster(title.poster, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
             val rating = title.rating
             if (rating != null) RatingBadge(rating, title.ratingSource ?: "", Modifier.align(Alignment.TopEnd).padding(8.dp))

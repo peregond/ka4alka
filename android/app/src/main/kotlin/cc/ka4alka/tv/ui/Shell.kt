@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,7 +68,7 @@ private val destinations = listOf(
 
 /** Navigation rail on the left (icons, opening to labels while it has focus) and the current screen to the right of it. */
 @Composable
-fun AppShell(vm: AppViewModel) {
+fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () -> Unit) {
     val library by vm.library.collectAsStateWithLifecycleCompat()
     val screen = vm.current
     if (screen is Screen.Player) { PlayerScreen(vm); return }
@@ -113,6 +115,7 @@ fun AppShell(vm: AppViewModel) {
                 }
             }
         }
+        if (askExit) ExitDialog(onStay = onStay, onLeave = onExit)
         val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
         if (tip) LinkTipDialog(vm)
         val computer by vm.computer.collectAsStateWithLifecycleCompat()
@@ -135,6 +138,8 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boo
         Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxHeight().width(width)
             .clip(RoundedCornerShape(32.dp))
             .background(if (open) Color(0xF2171D1A) else Color.Transparent)
+            // Focus enters the menu only by stepping left from the page (or when the page changes), never by pressing up or down at the page's edge.
+            .focusProperties { enter = { direction -> if (direction == FocusDirection.Left || direction == FocusDirection.Enter) FocusRequester.Default else FocusRequester.Cancel } }
             .onFocusChanged { onFocus(it.hasFocus) },
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {

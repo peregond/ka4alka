@@ -216,3 +216,18 @@ fun LinkTipDialog(vm: AppViewModel) {
         }
     }
 }
+
+/** Asked when Back is pressed on the first page, so a stray press does not throw the viewer out of the app. */
+@Composable
+fun ExitDialog(onStay: () -> Unit, onLeave: () -> Unit) {
+    Dialog(onDismissRequest = onStay, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(KD.surface).padding(32.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Выйти из приложения?", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text("Загрузки продолжатся в фоне.", color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton("Остаться", onClick = onStay, primary = true)
+                PillButton("Выйти", onClick = onLeave)
+            }
+        }
+    }
+}
