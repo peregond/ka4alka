@@ -285,7 +285,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         playbackJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 app.ensureEngine()
-                if (state.record.paused) app.engine.resumeDownload(state.record.id)
+                if (state.record.paused) { app.engine.resumeDownload(state.record.id); DownloadService.sync(app) }
                 val files = app.engine.videoFiles(state.record.id)
                 when {
                     files.isEmpty() -> throw IllegalStateException("В этой раздаче нет видеофайлов или список файлов ещё не получен.")
@@ -362,7 +362,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 app.ensureEngine()
                 val state = app.engine.state(entry.downloadId)
                     ?: throw IllegalStateException("Эта загрузка удалена из очереди. Открой карточку и выбери раздачу заново.")
-                if (state.record.paused) app.engine.resumeDownload(entry.downloadId)
+                if (state.record.paused) { app.engine.resumeDownload(entry.downloadId); DownloadService.sync(app) }
                 val started = System.currentTimeMillis()
                 var files = app.engine.videoFiles(entry.downloadId)
                 while (isActive && files.isEmpty()) {
