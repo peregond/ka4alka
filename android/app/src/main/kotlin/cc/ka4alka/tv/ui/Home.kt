@@ -66,7 +66,8 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     val hero = remember(library) { Shelves.hero(library) }
     val shelves = remember(library) { Shelves.home(library) }
     val update by vm.update.collectAsStateWithLifecycleCompat()
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val memory = LocalPageMemory.current
+    val listState = memory.list("home")
     // Taking focus must not leave the page scrolled past the top of the banner.
     LaunchedEffect(library) { delay(1200); if (listState.firstVisibleItemIndex == 0) listState.scrollToItem(0) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -77,8 +78,8 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
         items(shelves, key = { it.id }) { shelf ->
             Column {
                 SectionTitle(shelf.title)
-                LazyRow(Modifier.bleed(0.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
-                    items(shelf.items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
+                LazyRow(Modifier.bleed(0.dp), state = memory.list("home:${shelf.id}"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+                    items(shelf.items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "home", group = shelf.id) }
                 }
             }
         }

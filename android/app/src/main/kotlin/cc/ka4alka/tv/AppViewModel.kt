@@ -97,6 +97,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = KachalkaApp.of(application)
     val library: StateFlow<LibraryState> = app.repository.state
 
+    /** Scroll positions, focused cards and search words of the pages, kept while a title is open. */
+    val memory = cc.ka4alka.tv.ui.PageMemory()
+
     val stack = mutableStateListOf<Screen>(Screen.Home)
     val current: Screen get() = stack.last()
 
@@ -128,7 +131,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var playbackJob: Job? = null
 
     init {
-        viewModelScope.launch { app.repository.load() }
         viewModelScope.launch { autoCheckUpdates() }
         viewModelScope.launch { showLinkTipAtStart() }
         viewModelScope.launch { pollComputer() }

@@ -6,11 +6,19 @@ import cc.ka4alka.core.BackdropClient
 import cc.ka4alka.core.JavaHttp
 import cc.ka4alka.core.TorrentEngine
 import cc.ka4alka.core.Updater
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.Executors
 
 /** Process-wide services. Everything heavy is created on first use. */
-class KachalkaApp : Application() {
+class KachalkaApp : Application(), ImageLoaderFactory {
     val http by lazy { JavaHttp("Kachalka-TV/${BuildConfig.VERSION_NAME}") }
     val prefs by lazy { Prefs(this) }
     val repository by lazy { CatalogRepository(this, http) }
@@ -30,8 +38,18 @@ class KachalkaApp : Application() {
         DownloadService.sync(this)
     }
 
+    /** Posters stay on disk between runs and a few dozen stay in memory, so the shelves fill at once and images fade in instead of popping. */
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.2).build() }
+        .diskCache { DiskCache.Builder().directory(File(cacheDir, "images")).maxSizeBytes(256L * 1024 * 1024).build() }
+        .respectCacheHeaders(false)
+        .crossfade(220)
+        .build()
+
     override fun onCreate() {
         super.onCreate()
+        // The library starts loading before the first screen exists: a saved copy is on screen as soon as the window is.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { repository.load() } }
         // Resume the queue in the background so a restart does not leave downloads idle.
         startup.execute { if (prefs.hasDownloads(this)) runCatching { ensureEngine() } }
     }
