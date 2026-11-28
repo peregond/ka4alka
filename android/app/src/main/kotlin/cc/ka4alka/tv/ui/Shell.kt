@@ -37,6 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,20 +56,23 @@ import kotlinx.coroutines.delay
 
 private data class Destination(val screen: Screen, val label: String, val icon: ImageVector)
 
-private val destinations = listOf(
+private val searchDestination = Destination(Screen.Search, "Поиск", Icons.Filled.Search)
+private val mainDestinations = listOf(
     Destination(Screen.Home, "Главная", Icons.Filled.Home),
     Destination(Screen.Movies, "Фильмы", Icons.Filled.Movie),
     Destination(Screen.Series, "Сериалы", Icons.Filled.Tv),
-    Destination(Screen.Search, "Поиск", Icons.Filled.Search),
     Destination(Screen.Saved, "Сохранённое", Icons.Filled.Favorite),
-    Destination(Screen.Downloads, "Загрузки", Icons.Filled.Download),
     Destination(Screen.Computer, "Компьютер", Icons.Filled.Computer),
+)
+// Like the desktop apps: the working places at the top, downloads and settings at the bottom.
+private val bottomDestinations = listOf(
+    Destination(Screen.Downloads, "Загрузки", Icons.Filled.Download),
     Destination(Screen.Settings, "Настройки", Icons.Filled.Settings),
 )
 
 /** Navigation rail on the left (icons, opening to labels while it has focus) and the current screen to the right of it. */
 @Composable
-fun AppShell(vm: AppViewModel) {
+fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () -> Unit) {
     val library by vm.library.collectAsStateWithLifecycleCompat()
     val screen = vm.current
     if (screen is Screen.Player) { PlayerScreen(vm); return }
@@ -80,9 +86,10 @@ fun AppShell(vm: AppViewModel) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize().padding(start = 84.dp).graphicsLayer {
-                val shift = 70.dp.toPx() * railProgress
-                translationX = shift; alpha = 1f - 0.55f * railProgress
-                scaleX = 1f - 0.04f * railProgress; scaleY = scaleX
+                // Shrinks towards the right-hand edge, so the page never slides off the screen: its left edge makes room for the open menu.
+                val room = 150.dp.toPx() * railProgress
+                alpha = 1f - 0.55f * railProgress
+                scaleX = if (size.width > 0f) 1f - room / size.width else 1f; scaleY = scaleX
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
             },
         ) {
@@ -113,6 +120,7 @@ fun AppShell(vm: AppViewModel) {
                 }
             }
         }
+        if (askExit) ExitDialog(onStay = onStay, onLeave = onExit)
         val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
         if (tip) LinkTipDialog(vm)
         val computer by vm.computer.collectAsStateWithLifecycleCompat()
@@ -123,11 +131,14 @@ fun AppShell(vm: AppViewModel) {
                 Text(note, color = Color.White, style = MaterialTheme.typography.titleSmall)
             }
         }
+        // Posters that scroll to the left edge fade out under the menu instead of being cut off.
+        Box(Modifier.fillMaxHeight().width(LEFT_INSET + 40.dp).background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color.Transparent))))
         // The rail stays on every page (also on a title page), so the left strip is never empty.
         Rail(vm, screen, railFocused) { railFocused = it }
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boolean) -> Unit) {
     val width by animateDpAsState(if (open) 250.dp else 72.dp, label = "railWidth")
@@ -135,21 +146,40 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boo
         Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxHeight().width(width)
             .clip(RoundedCornerShape(32.dp))
             .background(if (open) Color(0xF2171D1A) else Color.Transparent)
-            .onFocusChanged { onFocus(it.hasFocus) },
+            // Focus enters the menu only by stepping left from the page (or when the page changes), never by pressing up or down at the page's edge.
+            .onFocusChanged { onFocus(it.hasFocus) }
+            .focusProperties { enter = { direction -> if (direction == FocusDirection.Left || direction == FocusDirection.Enter) FocusRequester.Default else FocusRequester.Cancel } }
+            // The group is what the entry rule belongs to; without it the rule would apply to the buttons inside, which it cannot guard.
+            .focusGroup(),
     ) {
-        Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            for (item in destinations) {
-                val selected = item.screen == current
-                Focusable(onClick = { vm.open(item.screen) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp), focusedScale = 1.0f, ring = false) { focused ->
-                    Row(
-                        Modifier.fillMaxSize().background(if (focused) KD.accent else if (selected && open) KD.secondaryContainer else Color.Transparent).padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Icon(item.icon, item.label, tint = if (focused) KD.accentInk else if (selected) KD.accent else Color.White, modifier = Modifier.size(28.dp))
-                        if (open) Text(item.label, color = if (focused) KD.accentInk else if (selected) KD.onSecondaryContainer else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    }
-                }
+        Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The app's own icon and name sit above the menu.
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(cc.ka4alka.tv.R.drawable.ic_launcher), null,
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+                )
+                if (open) Text("Качалка", color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
+            RailItem(vm, searchDestination, current, open)
+            androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+            for (item in mainDestinations) RailItem(vm, item, current, open)
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            for (item in bottomDestinations) RailItem(vm, item, current, open)
+        }
+    }
+}
+
+@Composable
+private fun RailItem(vm: AppViewModel, item: Destination, current: Screen, open: Boolean) {
+    val selected = item.screen == current
+    Focusable(onClick = { vm.open(item.screen) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp), focusedScale = 1.0f, ring = false) { focused ->
+        Row(
+            Modifier.fillMaxSize().background(if (focused) KD.accent else if (selected && open) KD.secondaryContainer else Color.Transparent).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(item.icon, item.label, tint = if (focused) KD.accentInk else if (selected) KD.accent else Color.White, modifier = Modifier.size(28.dp))
+            if (open) Text(item.label, color = if (focused) KD.accentInk else if (selected) KD.onSecondaryContainer else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
     }
 }

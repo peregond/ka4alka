@@ -7,6 +7,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
@@ -23,8 +27,9 @@ class MainActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
         setContent {
             KachalkaTheme {
-                BackHandler { if (!vm.back()) finish() }
-                Root()
+                var askExit by remember { mutableStateOf(false) }
+                BackHandler(enabled = !askExit) { if (!vm.back()) askExit = true }
+                AppShell(vm, askExit, onStay = { askExit = false }, onExit = { finish() })
             }
         }
     }
@@ -33,7 +38,4 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         vm.openByName(intent.getStringExtra("screen"))
     }
-
-    @Composable
-    private fun Root() = AppShell(vm)
 }

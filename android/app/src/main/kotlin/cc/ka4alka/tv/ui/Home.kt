@@ -77,7 +77,7 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
         items(shelves, key = { it.id }) { shelf ->
             Column {
                 SectionTitle(shelf.title)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 56.dp, vertical = 12.dp)) {
+                LazyRow(Modifier.bleed(0.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
                     items(shelf.items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
                 }
             }
