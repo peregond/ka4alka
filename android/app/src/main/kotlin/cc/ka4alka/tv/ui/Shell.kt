@@ -37,8 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -79,13 +83,24 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
     // Focus goes into the page whenever it changes, so the rail stays collapsed until the user steps left.
     val focusManager = LocalFocusManager.current
     var railFocused by remember { mutableStateOf(true) }
+    // The menu takes focus only after a Left press that found nothing further left on the page; up and down at the page's edge never reach it.
+    var wantRail by remember { mutableStateOf(false) }
+    val railEntry = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
     LaunchedEffect(screen, ready) { delay(500); if (railFocused) focusManager.moveFocus(FocusDirection.Right) }
     Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
-            Modifier.fillMaxSize().padding(start = 84.dp).graphicsLayer {
+            Modifier.fillMaxSize().padding(start = 84.dp)
+                .onKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !railFocused) {
+                        if (!focusManager.moveFocus(FocusDirection.Left)) wantRail = true
+                        true
+                    } else false
+                }
+                .graphicsLayer {
                 // Shrinks towards the right-hand edge, so the page never slides off the screen: its left edge makes room for the open menu.
                 val room = 150.dp.toPx() * railProgress
                 alpha = 1f - 0.55f * railProgress
@@ -134,23 +149,18 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
         // Posters that scroll to the left edge fade out under the menu instead of being cut off.
         Box(Modifier.fillMaxHeight().width(LEFT_INSET + 40.dp).background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color.Transparent))))
         // The rail stays on every page (also on a title page), so the left strip is never empty.
-        Rail(vm, screen, railFocused) { railFocused = it }
+        Rail(vm, screen, railFocused, railFocused || wantRail, railEntry) { railFocused = it; if (!it) wantRail = false }
     }
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boolean) -> Unit) {
+private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, enabled: Boolean, entry: androidx.compose.ui.focus.FocusRequester, onFocus: (Boolean) -> Unit) {
     val width by animateDpAsState(if (open) 250.dp else 72.dp, label = "railWidth")
     Box(
         Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxHeight().width(width)
             .clip(RoundedCornerShape(32.dp))
             .background(if (open) Color(0xF2171D1A) else Color.Transparent)
-            // Focus enters the menu only by stepping left from the page (or when the page changes), never by pressing up or down at the page's edge.
-            .onFocusChanged { onFocus(it.hasFocus) }
-            .focusProperties { enter = { direction -> if (direction == FocusDirection.Left || direction == FocusDirection.Enter) FocusRequester.Default else FocusRequester.Cancel } }
-            // The group is what the entry rule belongs to; without it the rule would apply to the buttons inside, which it cannot guard.
-            .focusGroup(),
+            .onFocusChanged { onFocus(it.hasFocus) },
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The app's own icon and name sit above the menu.
@@ -161,19 +171,22 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, onFocus: (Boo
                 )
                 if (open) Text("Качалка", color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
-            RailItem(vm, searchDestination, current, open)
+            val all = listOf(searchDestination) + mainDestinations + bottomDestinations
+            val entryItem = all.firstOrNull { it.screen == current } ?: mainDestinations.first()
+            RailItem(vm, searchDestination, current, open, enabled, entry.takeIf { entryItem === searchDestination })
             androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
-            for (item in mainDestinations) RailItem(vm, item, current, open)
+            for (item in mainDestinations) RailItem(vm, item, current, open, enabled, entry.takeIf { entryItem === item })
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            for (item in bottomDestinations) RailItem(vm, item, current, open)
+            for (item in bottomDestinations) RailItem(vm, item, current, open, enabled, entry.takeIf { entryItem === item })
         }
     }
 }
 
 @Composable
-private fun RailItem(vm: AppViewModel, item: Destination, current: Screen, open: Boolean) {
+private fun RailItem(vm: AppViewModel, item: Destination, current: Screen, open: Boolean, enabled: Boolean, entry: androidx.compose.ui.focus.FocusRequester?) {
     val selected = item.screen == current
-    Focusable(onClick = { vm.open(item.screen) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp), focusedScale = 1.0f, ring = false) { focused ->
+    val target = if (entry != null) Modifier.focusRequester(entry) else Modifier
+    Focusable(onClick = { vm.open(item.screen) }, modifier = Modifier.fillMaxWidth().height(52.dp).focusProperties { canFocus = enabled }.then(target), shape = RoundedCornerShape(26.dp), focusedScale = 1.0f, ring = false) { focused ->
         Row(
             Modifier.fillMaxSize().background(if (focused) KD.accent else if (selected && open) KD.secondaryContainer else Color.Transparent).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
