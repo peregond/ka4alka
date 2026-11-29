@@ -512,9 +512,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val link = client() ?: return
         viewModelScope.launch {
             try {
-                val files = withContext(Dispatchers.IO) { link.files(row.id).filter { it.complete } }
+                val files = withContext(Dispatchers.IO) { link.files(row.id).filter { it.complete || it.streamable } }
                 when {
-                    files.isEmpty() -> computer.value = computer.value.copy(message = "На компьютере пока нет готовых видеофайлов в этой загрузке.")
+                    files.isEmpty() -> computer.value = computer.value.copy(message = "На компьютере пока нечего смотреть в этой загрузке: файл ещё не начал скачиваться или загрузка на паузе.")
                     files.size == 1 -> playFromComputer(row.title, link, row.id, files[0])
                     else -> computer.value = computer.value.copy(choose = ComputerChoice(row.id, row.title, files))
                 }

@@ -113,13 +113,14 @@ public sealed partial class DownloadService
         try{return item.Source.StartsWith("magnet:",StringComparison.OrdinalIgnoreCase)?HashKey(MagnetLink.Parse(item.Source).InfoHashes):File.Exists(item.Source)?HashKey(Torrent.Load(item.Source).InfoHashes):null;}
         catch{return null;}
     }
+    // Managers are created streaming-enabled: only those have a StreamProvider, which lets a device on the home network watch a file before it is finished.
     async Task<TorrentManager> Manager(DownloadItem item)
     {
         if(managers.TryGetValue(item.Id,out var current))return current;
         var settings=new TorrentSettingsBuilder{MaximumConnections=60}.ToSettings();
         var manager=item.Source.StartsWith("magnet:",StringComparison.OrdinalIgnoreCase)
-          ? await Engine.AddAsync(MagnetLink.Parse(item.Source),item.Folder,settings)
-          : await Engine.AddAsync(item.Source,item.Folder,settings);
+          ? await Engine.AddStreamingAsync(MagnetLink.Parse(item.Source),item.Folder,settings)
+          : await Engine.AddStreamingAsync(item.Source,item.Folder,settings);
         try
         {
             if(MagnetDiscovery.Fallbacks(item.ReleaseSource,publicTrackers) is {} fallbacks)
@@ -344,6 +345,20 @@ public sealed partial class DownloadService
             }
             item.Refresh();
         }
+    }
+    /// <summary>True while the download is running, so a device on the home network can watch it before it finishes.</summary>
+    public bool CanStream(DownloadItem item)=>!item.Paused&&managers.TryGetValue(item.Id,out var m)&&m.Torrent!=null&&m.Files.Count>0;
+    /// <summary>A seekable stream of one file of a running download; reading it makes the engine fetch the needed pieces first.</summary>
+    readonly Dictionary<string,Stream> liveStreams=[];
+    public async Task<Stream> OpenStreamAsync(DownloadItem item,int index,CancellationToken cancel)
+    {
+        if(!managers.TryGetValue(item.Id,out var manager)||manager.Torrent==null||manager.StreamProvider==null||index<0||index>=manager.Files.Count)throw new InvalidOperationException("The download is not running.");
+        // The engine allows one stream per torrent: a newer request (a seek) replaces the older one, whose pending read then ends.
+        Stream? older;lock(liveStreams){liveStreams.Remove(item.Id,out older);}
+        if(older!=null)await older.DisposeAsync();
+        var opened=await manager.StreamProvider.CreateStreamAsync(manager.Files[index],true,cancel);
+        lock(liveStreams)liveStreams[item.Id]=opened;
+        return opened;
     }
     static void SnapshotFiles(DownloadItem item,TorrentManager manager)
     {
