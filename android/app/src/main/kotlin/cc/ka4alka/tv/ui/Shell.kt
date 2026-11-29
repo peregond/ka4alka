@@ -101,6 +101,8 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     var wantRail by remember { mutableStateOf(false) }
     // A page with nothing to focus (an empty list) leaves the menu as the only way on, so the menu is then always reachable.
     var pageFocused by remember { mutableStateOf(false) }
+    // Whether anything at all holds focus: a closed dialog or a page that was still empty leaves nothing focused, and only then is focus put on the menu.
+    var anyFocus by remember { mutableStateOf(false) }
     val railEntry = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
@@ -114,12 +116,12 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         delay(400)
         var tries = 0
         while (!pageFocused && tries < 16) {
-            runCatching { railEntry.requestFocus() }
+            if (!anyFocus) runCatching { railEntry.requestFocus() }
             if (focusManager.moveFocus(FocusDirection.Right)) break
             delay(250); tries++
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
+    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f)).onFocusChanged { anyFocus = it.hasFocus }) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize()
