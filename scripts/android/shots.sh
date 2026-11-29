@@ -15,7 +15,7 @@ key KEYCODE_BACK
 sleep 26
 shot 02-home 3
 # An emulator without a television profile starts in touch mode and leaves the focus in the menu: one step right enters the page, as on a television.
-key KEYCODE_DPAD_RIGHT
+key KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT
 key KEYCODE_DPAD_CENTER
 sleep 30
 shot 05-detail 3
