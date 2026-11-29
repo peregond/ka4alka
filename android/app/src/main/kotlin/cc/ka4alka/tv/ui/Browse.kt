@@ -61,10 +61,11 @@ private val genreChips = listOf<Pair<String?, String>>(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
-    var genre by rememberSaveable(section) { mutableStateOf<String?>(null) }
+    val memory = LocalPageMemory.current
+    var genre by remember(section) { mutableStateOf(memory.genres[section]) }
     val items = remember(library, section, genre) { Shelves.browse(library, section, genre) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Adaptive(150.dp), state = memory.grid("browse:${section.name}:${genre ?: ""}"), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -72,12 +73,12 @@ fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text(section.label, color = Color.White, style = MaterialTheme.typography.headlineLarge)
                 LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 10.dp, bottom = 10.dp)) {
-                    items(genreChips) { (key, label) -> Chip(label, selected = genre == key, onClick = { genre = key }) }
+                    items(genreChips) { (key, label) -> Chip(label, selected = genre == key, onClick = { genre = key; memory.genres[section] = key }) }
                 }
             }
         }
         if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Ничего не нашлось", "Для этого жанра в библиотеке пока нет названий.") }
-        items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
+        items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "browse:${section.name}") }
     }
 }
 
@@ -87,28 +88,30 @@ fun SavedScreen(vm: AppViewModel, library: Library) {
     val saved by vm.saved.collectAsStateWithLifecycleCompat()
     val items = remember(library, saved) { library.items.filter { it.id in saved } }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Adaptive(150.dp), state = LocalPageMemory.current.grid("saved"), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { Text("Сохранённое", color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 8.dp)) }
         if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Пока пусто", "Нажми на сердечко в карточке фильма или сериала, и он появится здесь.") }
-        items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
+        items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "saved") }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(vm: AppViewModel, library: Library) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<Title>>(emptyList()) }
-    var section by rememberSaveable { mutableStateOf<Section?>(null) }
+    val memory = LocalPageMemory.current
+    val query = memory.searchQuery
+    val section = memory.searchSection
+    var results by remember { mutableStateOf(memory.searchResults) }
     LaunchedEffect(query, section, library) {
         delay(200)
         results = withContext(Dispatchers.Default) { Search.run(library.items, query, 90, section) }
+        memory.searchResults = results
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Adaptive(150.dp), state = memory.grid("search"), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -123,7 +126,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) Text("Название фильма или сериала", color = KD.textTertiary, style = MaterialTheme.typography.titleLarge)
                         BasicTextField(
-                            value = query, onValueChange = { query = it }, singleLine = true,
+                            value = query, onValueChange = { memory.searchQuery = it }, singleLine = true,
                             textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
                             cursorBrush = SolidColor(KD.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -133,14 +136,14 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Chip("Всё", section == null, { section = null })
-                    Chip("Фильмы", section == Section.Movies, { section = Section.Movies })
-                    Chip("Сериалы", section == Section.Series, { section = Section.Series })
+                    Chip("Всё", section == null, { memory.searchSection = null })
+                    Chip("Фильмы", section == Section.Movies, { memory.searchSection = Section.Movies })
+                    Chip("Сериалы", section == Section.Series, { memory.searchSection = Section.Series })
                 }
             }
         }
         if (query.isBlank()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Что смотрим?", "Введи название по-русски или по-английски. Голосовой ввод работает через микрофон на пульте.") }
         else if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Ничего не нашлось", "Проверь написание или попробуй другое название.") }
-        items(results, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
+        items(results, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "search") }
     }
 }

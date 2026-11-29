@@ -58,6 +58,11 @@ class Prefs(private val context: Context) {
         get() = store.getString("favoriteMarks", null)
         set(value) { store.edit().putString("favoriteMarks", value).apply() }
 
+    /** What the viewer was in the middle of, newest first: shown on the home page as "Продолжить просмотр". */
+    var continueList: List<ContinueEntry>
+        get() = (store.getString("continueList", null) ?: "").lineSequence().mapNotNull { ContinueEntry.decode(it) }.toList()
+        set(value) { store.edit().putString("continueList", value.joinToString("\n") { it.encode() }).apply() }
+
     fun position(key: String): Long = store.getLong("pos:$key", 0)
     fun setPosition(key: String, value: Long) { store.edit().putLong("pos:$key", value).apply() }
 
@@ -75,4 +80,25 @@ class Prefs(private val context: Context) {
     }
 
     fun hasDownloads(context: Context): Boolean = File(context.filesDir, "engine/downloads.json").let { it.exists() && it.length() > 4 }
+}
+
+/** A film or episode that was watched part of the way. The title and poster come from the library by [mediaId]. */
+data class ContinueEntry(
+    val mediaId: String, val downloadId: String, val fileIndex: Int, val title: String,
+    val positionMs: Long, val durationMs: Long, val updatedAt: Long,
+) {
+    val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+    fun encode(): String = listOf(mediaId, downloadId, fileIndex, title.replace('\t', ' ').replace('\n', ' '), positionMs, durationMs, updatedAt).joinToString("\t")
+
+    companion object {
+        fun decode(line: String): ContinueEntry? {
+            val p = line.split('\t')
+            if (p.size != 7) return null
+            return ContinueEntry(
+                p[0], p[1], p[2].toIntOrNull() ?: return null, p[3],
+                p[4].toLongOrNull() ?: return null, p[5].toLongOrNull() ?: return null, p[6].toLongOrNull() ?: return null,
+            )
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package cc.ka4alka.tv.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -138,15 +142,28 @@ fun Poster(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCo
 
 /** A catalog card: poster with the rating in the corner, title and year below. */
 @Composable
-fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 150) {
+fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = 150, page: String? = null, group: String = "", progress: Float? = null, caption: String? = null) {
+    // With a page name the card is remembered: coming back to the page puts the focus on the card the viewer left.
+    val memory = LocalPageMemory.current
+    val requester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val cardKey = "$group/${title.id}"
+    val restore = remember { page != null && memory.focused(page) == cardKey }
+    if (restore) LaunchedEffect(Unit) {
+        for (attempt in 0..3) { if (runCatching { requester.requestFocus() }.isSuccess) break; delay(80) }
+    }
+    val tracked = if (page != null) Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) memory.setFocused(page, cardKey) } else Modifier
     Column(modifier.width(width.dp)) {
-        Focusable(onClick = onClick, modifier = Modifier.width(width.dp).height((width * 3 / 2).dp), shape = RoundedCornerShape(16.dp)) {
+        Focusable(onClick = onClick, modifier = Modifier.width(width.dp).height((width * 3 / 2).dp).then(tracked), shape = RoundedCornerShape(16.dp)) {
             Poster(title.poster, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
             val rating = title.rating
             if (rating != null) RatingBadge(rating, title.ratingSource ?: "", Modifier.align(Alignment.TopEnd).padding(8.dp))
+            // How far the viewer got, as a thin bar along the bottom of the poster.
+            if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Color(0x99000000))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0.03f, 1f)).height(6.dp).background(KD.accent))
+            }
         }
         Text(title.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp, start = 2.dp))
-        Text(if (title.year > 0) title.year.toString() else "", color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp))
+        Text(caption ?: if (title.year > 0) title.year.toString() else "", color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp))
     }
 }
 
@@ -197,3 +214,26 @@ fun Modifier.bleed(margin: androidx.compose.ui.unit.Dp): Modifier = this.then(
         layout(constraints.maxWidth, placeable.height) { placeable.place(-left, 0) }
     },
 )
+
+/** A grey block that breathes while something loads, so the page has its shape before the content arrives. */
+@Composable
+fun Shimmer(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(14.dp)) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.07f, targetValue = 0.18f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "shimmerAlpha",
+    )
+    Box(modifier.clip(shape).background(Color.White.copy(alpha = alpha)))
+}
+
+/** The shape of the home page while the library loads: a banner and two rows of posters. */
+@Composable
+fun LibrarySkeleton() {
+    Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        Shimmer(Modifier.fillMaxWidth().height(300.dp), RoundedCornerShape(24.dp))
+        repeat(2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { repeat(9) { Shimmer(Modifier.width(150.dp).height(225.dp), RoundedCornerShape(16.dp)) } }
+        }
+    }
+}
