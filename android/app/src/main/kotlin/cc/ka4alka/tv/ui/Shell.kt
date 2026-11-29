@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -134,7 +135,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Computer -> ComputerScreen(vm)
-                    else -> Message("Нет связи с библиотекой", state.reason + "\nПроверь интернет — каталог загрузится сам, когда связь появится. Перезапусти приложение, чтобы попробовать сразу.", Modifier.padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 56.dp))
+                    else -> EmptyState(Icons.Filled.WifiOff, "Нет связи с библиотекой", state.reason + "\nПроверь интернет: каталог загрузится сам, когда связь появится.", Modifier.padding(start = LEFT_INSET), actionLabel = "Повторить сейчас", onAction = { vm.retryLibrary() })
                 }
                 is LibraryState.Ready -> when (screen) {
                     Screen.Home -> HomeScreen(vm, state.library)
