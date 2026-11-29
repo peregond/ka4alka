@@ -69,15 +69,8 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
 
     Box(Modifier.fillMaxSize()) {
         val wide = backdrops[title.id]
-        // The cover fills the page behind the text: the wide artwork when the server has it, otherwise the poster scaled up and softened.
-        if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else if (title.poster != null) AsyncImage(title.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(22.dp).alpha(0.9f))
-        // Light scrims: dark enough on the left and at the bottom to read the text, open elsewhere so the picture shows.
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9000000), Color(0x80000000), Color(0x1A000000)))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color(0x00000000), 1f to Color(0xF2000000))))
-
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            item { Header(vm, title, title.id in saved, loaded) }
+            item { HeaderCard(vm, title, wide, title.id in saved, loaded) }
             if (title.cast.isNotEmpty()) item { Cast(title.directors.take(2) + title.cast.take(14)) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -110,6 +103,19 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     }
 }
 
+/** The top of the page as a rounded card, like the Mac app: the cover behind, the poster and the facts in front. */
+@Composable
+private fun HeaderCard(vm: AppViewModel, title: Title, wide: String?, saved: Boolean, releases: Releases?) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(KD.surface)) {
+        if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        else if (title.poster != null) AsyncImage(title.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().blur(22.dp).alpha(0.9f))
+        // Dark on the left and at the bottom to read the text, open elsewhere so the picture shows.
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0x99000000), Color(0x33000000)))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color(0x00000000), 1f to Color(0xCC000000))))
+        Box(Modifier.padding(32.dp)) { Header(vm, title, saved, releases) }
+    }
+}
+
 @Composable
 private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Releases?) {
     val resumeEntry = vm.continueWatching.collectAsStateWithLifecycleCompat().value.firstOrNull { it.mediaId == title.id }
@@ -120,8 +126,8 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
             Text(title.title, color = Color.White, style = MaterialTheme.typography.displayMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (title.originalTitle != null) Text(title.originalTitle!!, color = KD.textSecondary, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                title.kinopoisk?.let { RatingBadge(it, "КП") }
-                title.imdb?.let { RatingBadge(it, "IMDb") }
+                title.kinopoisk?.let { RatingMark(it, "КП") }
+                title.imdb?.let { RatingMark(it, "IMDb") }
                 Text(listOfNotNull(title.year.takeIf { it > 0 }?.toString(), title.genres.take(4).joinToString(", ").ifBlank { null }, title.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))

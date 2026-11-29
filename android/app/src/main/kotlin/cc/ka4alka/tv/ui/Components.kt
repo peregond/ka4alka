@@ -106,10 +106,10 @@ fun RoundButton(icon: ImageVector, description: String, onClick: () -> Unit, mod
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Focusable(onClick = onClick, modifier = modifier.height(44.dp), shape = RoundedCornerShape(14.dp), focusedScale = 1.06f) { focused ->
         Box(
-            Modifier.background(if (selected) KD.secondaryContainer else if (focused) KD.surfaceHigh else KD.surface).padding(horizontal = 22.dp).height(44.dp),
+            Modifier.background(if (selected) Color.White else if (focused) KD.surfaceHigh else KD.surface).padding(horizontal = 22.dp).height(44.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, color = if (selected) KD.onSecondaryContainer else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(text, color = if (selected) Color.Black else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
     }
 }
@@ -248,5 +248,18 @@ fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifie
         Text(title, color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
         Text(text, color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(0.6f))
         if (actionLabel != null) PillButton(actionLabel, onClick = onAction, primary = true, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+/** The rating as the Mac app shows it: a small solid label of the service, then the number in plain white. */
+@Composable
+fun RatingMark(value: Double, source: String, modifier: Modifier = Modifier) {
+    val kinopoisk = source == "КП"
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            source, color = if (kinopoisk) Color.White else Color.Black, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (kinopoisk) KD.kinopoisk else KD.imdb).padding(horizontal = 7.dp, vertical = 2.dp),
+        )
+        Text(String.format(Locale.US, "%.1f", value), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }
 }

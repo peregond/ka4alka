@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +75,7 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     // Taking focus must not leave the page scrolled past the top of the banner.
     LaunchedEffect(library) { delay(1200); if (listState.firstVisibleItemIndex == 0) listState.scrollToItem(0) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    val heroH = maxHeight * 0.72f
+    val heroH = maxHeight * 0.66f
     LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(30.dp)) {
         if (update is UpdateUi.Available) item { UpdateBanner(vm, update as UpdateUi.Available) }
         if (hero.isNotEmpty()) item { HeroBanner(vm, hero, heroH) }
@@ -129,7 +130,7 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
     }
     val step: (Int) -> Unit = { delta -> index = Math.floorMod(index + delta, items.size); restart++ }
     Box(
-        Modifier.fillMaxWidth().height(heroHeight).onPreviewKeyEvent { event ->
+        Modifier.fillMaxWidth().padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 28.dp).height(heroHeight).clip(RoundedCornerShape(28.dp)).onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && items.size > 1) when (event.key) {
                 Key.DirectionRight -> { step(1); true }
                 Key.DirectionLeft -> if (index > 0) { step(-1); true } else false
@@ -153,12 +154,12 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
         }
         // The buttons stay put while slides change, so remote focus is never lost to a slide swap.
         val current = items[index]
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp + LEFT_INSET, bottom = 44.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            PillButton("Подробнее", onClick = { vm.open(Screen.Detail(current.id)) }, primary = true)
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 44.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            PillButton("Подробнее", onClick = { vm.open(Screen.Detail(current.id)) }, icon = Icons.Filled.Info, primary = true)
             val isSaved = current.id in saved
             RoundButton(if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (isSaved) "Убрать из сохранённого" else "В сохранённое", onClick = { vm.toggleSaved(current.id) }, active = isSaved)
         }
-        Row(Modifier.align(Alignment.BottomCenter).padding(start = LEFT_INSET, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEachIndexed { i, _ ->
                 Box(Modifier.height(8.dp).width(if (i == index) 26.dp else 8.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0xB3FFFFFF).copy(alpha = 0.45f)))
             }
@@ -168,14 +169,14 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
 
 @Composable
 private fun HeroText(item: Title) {
-    Column(Modifier.fillMaxSize().padding(start = 56.dp + LEFT_INSET, end = 56.dp, bottom = 108.dp), verticalArrangement = Arrangement.Bottom) {
+    Column(Modifier.fillMaxSize().padding(start = 44.dp, end = 44.dp, bottom = 108.dp), verticalArrangement = Arrangement.Bottom) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.AutoAwesome, null, tint = KD.accent, modifier = Modifier.size(22.dp))
-            Text("Актуальное", color = KD.accent, style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.Filled.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Text("Актуальное", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.titleSmall)
         }
         Text(item.title, color = Color.White, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.62f))
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            item.rating?.let { RatingBadge(it, item.ratingSource ?: "") }
+            item.rating?.let { RatingMark(it, item.ratingSource ?: "") }
             Text(listOfNotNull(item.year.takeIf { it > 0 }?.toString(), item.genres.take(3).joinToString(", ").ifBlank { null }, item.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
         Text(item.description, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).fillMaxWidth(0.5f))
