@@ -77,6 +77,19 @@ private val bottomDestinations = listOf(
 /** Navigation rail on the left (icons, opening to labels while it has focus) and the current screen to the right of it. */
 @Composable
 fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPageMemory provides vm.memory) { ShellContent(vm, askExit, onStay, onExit) }
+}
+
+/** A page appears with a short fade and a small rise, so changing pages feels like a movement and not a cut. The content is composed at once: focus never waits for the animation. */
+@Composable
+private fun PageEnter(key: Any, content: @Composable () -> Unit) {
+    val progress = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) { progress.animateTo(1f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * 20.dp.toPx() }) { content() }
+}
+
+@Composable
+private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () -> Unit) {
     val library by vm.library.collectAsStateWithLifecycleCompat()
     val screen = vm.current
     if (screen is Screen.Player) { PlayerScreen(vm); return }
@@ -95,7 +108,7 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
     Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
-            Modifier.fillMaxSize().padding(start = 84.dp)
+            Modifier.fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus }
                 .onKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !railFocused) {
@@ -111,18 +124,17 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
             },
         ) {
+            PageEnter(Pair(screen, ready)) {
             when (val state = library) {
-                LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        CircularProgressIndicator(color = KD.accent, modifier = Modifier.size(56.dp))
-                        Text("Загружаем библиотеку…", color = KD.textSecondary, style = MaterialTheme.typography.titleMedium)
-                    }
+                LibraryState.Loading -> Box(Modifier.fillMaxSize()) {
+                    LibrarySkeleton()
+                    Text("Загружаем библиотеку…", color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
                 }
                 is LibraryState.Failed -> when (screen) {
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Computer -> ComputerScreen(vm)
-                    else -> Message("Нет связи с библиотекой", state.reason + "\nПроверь интернет — каталог загрузится сам, когда связь появится. Перезапусти приложение, чтобы попробовать сразу.")
+                    else -> Message("Нет связи с библиотекой", state.reason + "\nПроверь интернет — каталог загрузится сам, когда связь появится. Перезапусти приложение, чтобы попробовать сразу.", Modifier.padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 56.dp))
                 }
                 is LibraryState.Ready -> when (screen) {
                     Screen.Home -> HomeScreen(vm, state.library)
@@ -136,6 +148,7 @@ fun AppShell(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit, onExit: () 
                     is Screen.Detail -> DetailScreen(vm, state.library, screen.id)
                     Screen.Player -> Unit
                 }
+            }
             }
         }
         if (askExit) ExitDialog(onStay = onStay, onLeave = onExit)

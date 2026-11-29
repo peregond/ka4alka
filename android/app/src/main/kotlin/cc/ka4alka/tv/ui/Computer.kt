@@ -109,7 +109,7 @@ fun ComputerScreen(vm: AppViewModel) {
     state.choose?.let { ComputerChoiceDialog(vm, it) }
     LaunchedEffect(state.found) { if (address.isEmpty() && state.found.size == 1) address = state.found[0] }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Компьютер", color = Color.White, style = MaterialTheme.typography.headlineLarge)

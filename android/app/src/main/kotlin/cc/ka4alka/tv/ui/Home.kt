@@ -66,7 +66,11 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     val hero = remember(library) { Shelves.hero(library) }
     val shelves = remember(library) { Shelves.home(library) }
     val update by vm.update.collectAsStateWithLifecycleCompat()
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val entries by vm.continueWatching.collectAsStateWithLifecycleCompat()
+    // Cards of what the viewer started, with the entry that resumes it; a title the library no longer has is left out.
+    val resume = remember(entries, library) { entries.mapNotNull { e -> library[e.mediaId]?.let { it to e } } }
+    val memory = LocalPageMemory.current
+    val listState = memory.list("home")
     // Taking focus must not leave the page scrolled past the top of the banner.
     LaunchedEffect(library) { delay(1200); if (listState.firstVisibleItemIndex == 0) listState.scrollToItem(0) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -74,11 +78,21 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(30.dp)) {
         if (update is UpdateUi.Available) item { UpdateBanner(vm, update as UpdateUi.Available) }
         if (hero.isNotEmpty()) item { HeroBanner(vm, hero, heroH) }
+        if (resume.isNotEmpty()) item(key = "continue") {
+            Column {
+                SectionTitle("Продолжить просмотр")
+                LazyRow(state = memory.list("home:continue"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+                    items(resume, key = { it.second.mediaId }) { (title, entry) ->
+                        PosterCard(title, onClick = { vm.resumeWatching(entry) }, page = "home", group = "continue", progress = entry.progress, caption = remainingLabel(entry))
+                    }
+                }
+            }
+        }
         items(shelves, key = { it.id }) { shelf ->
             Column {
                 SectionTitle(shelf.title)
-                LazyRow(Modifier.bleed(0.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
-                    items(shelf.items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }) }
+                LazyRow(state = memory.list("home:${shelf.id}"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+                    items(shelf.items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "home", group = shelf.id) }
                 }
             }
         }
@@ -90,7 +104,7 @@ fun HomeScreen(vm: AppViewModel, library: Library) {
 @Composable
 private fun UpdateBanner(vm: AppViewModel, update: UpdateUi.Available) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(KD.surface).padding(20.dp),
+        Modifier.fillMaxWidth().padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(KD.surface).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Icon(Icons.Filled.SystemUpdate, null, tint = KD.accent, modifier = Modifier.size(34.dp))
@@ -139,12 +153,12 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
         }
         // The buttons stay put while slides change, so remote focus is never lost to a slide swap.
         val current = items[index]
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 44.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp + LEFT_INSET, bottom = 44.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             PillButton("Подробнее", onClick = { vm.open(Screen.Detail(current.id)) }, primary = true)
             val isSaved = current.id in saved
             RoundButton(if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (isSaved) "Убрать из сохранённого" else "В сохранённое", onClick = { vm.toggleSaved(current.id) }, active = isSaved)
         }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.BottomCenter).padding(start = LEFT_INSET, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEachIndexed { i, _ ->
                 Box(Modifier.height(8.dp).width(if (i == index) 26.dp else 8.dp).clip(CircleShape).background(if (i == index) Color.White else Color(0xB3FFFFFF).copy(alpha = 0.45f)))
             }
@@ -154,7 +168,7 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
 
 @Composable
 private fun HeroText(item: Title) {
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, bottom = 108.dp), verticalArrangement = Arrangement.Bottom) {
+    Column(Modifier.fillMaxSize().padding(start = 56.dp + LEFT_INSET, end = 56.dp, bottom = 108.dp), verticalArrangement = Arrangement.Bottom) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.AutoAwesome, null, tint = KD.accent, modifier = Modifier.size(22.dp))
             Text("Актуальное", color = KD.accent, style = MaterialTheme.typography.titleMedium)
@@ -166,4 +180,11 @@ private fun HeroText(item: Title) {
         }
         Text(item.description, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).fillMaxWidth(0.5f))
     }
+}
+
+/** "Осталось 42 мин" under a continue-watching card; just the percentage while the length is unknown. */
+fun remainingLabel(entry: cc.ka4alka.tv.ContinueEntry): String {
+    if (entry.durationMs <= 0) return "Продолжить"
+    val left = ((entry.durationMs - entry.positionMs) / 60_000).coerceAtLeast(1)
+    return if (left >= 60) "Осталось ${left / 60} ч ${left % 60} мин" else "Осталось $left мин"
 }

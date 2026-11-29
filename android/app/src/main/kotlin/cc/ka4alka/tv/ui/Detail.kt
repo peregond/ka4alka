@@ -58,7 +58,7 @@ import coil.compose.AsyncImage
 @Composable
 fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     val title = library[id]
-    if (title == null) { Message("Не нашли карточку", "Возможно, библиотека обновилась. Вернись назад и попробуй ещё раз."); return }
+    if (title == null) { Message("Не нашли карточку", "Возможно, библиотека обновилась. Вернись назад и попробуй ещё раз.", Modifier.padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 56.dp)); return }
     val backdrops by vm.backdrops.collectAsStateWithLifecycleCompat()
     val releases by vm.releases.collectAsStateWithLifecycleCompat()
     val saved by vm.saved.collectAsStateWithLifecycleCompat()
@@ -76,7 +76,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9000000), Color(0x80000000), Color(0x1A000000)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color(0x00000000), 1f to Color(0xF2000000))))
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             item { Header(vm, title, title.id in saved, loaded) }
             if (title.cast.isNotEmpty()) item { Cast(title.directors.take(2) + title.cast.take(14)) }
             item {
@@ -112,6 +112,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
 
 @Composable
 private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Releases?) {
+    val resumeEntry = vm.continueWatching.collectAsStateWithLifecycleCompat().value.firstOrNull { it.mediaId == title.id }
     val best = (releases as? Releases.Loaded)?.items?.firstOrNull { it.recommended } ?: (releases as? Releases.Loaded)?.items?.firstOrNull { !it.poor && it.seeds > 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Poster(title.poster, Modifier.width(240.dp).height(360.dp), RoundedCornerShape(18.dp))
@@ -125,7 +126,8 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (best != null) PillButton("Смотреть · ${best.qualityLabel}", onClick = { vm.watch(title, best) }, icon = Icons.Filled.PlayArrow, primary = true)
+                if (resumeEntry != null) PillButton("Продолжить · ${remainingLabel(resumeEntry)}", onClick = { vm.resumeWatching(resumeEntry) }, icon = Icons.Filled.PlayArrow, primary = true)
+                if (best != null) PillButton("Смотреть · ${best.qualityLabel}", onClick = { vm.watch(title, best) }, icon = Icons.Filled.PlayArrow, primary = resumeEntry == null)
                 else PillButton(if (releases is Releases.Loaded) "Нет раздач" else "Ищем раздачи…", onClick = {}, icon = Icons.Filled.PlayArrow, primary = true, enabled = false)
                 RoundButton(if (saved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (saved) "Убрать из сохранённого" else "В сохранённое", onClick = { vm.toggleSaved(title.id) }, active = saved)
             }

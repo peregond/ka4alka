@@ -101,11 +101,14 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
     val downloads by vm.downloads.collectAsStateWithLifecycleCompat()
     var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var controlsVisible by remember { mutableStateOf(true) }
     val player = remember(state.url) {
         val data = DefaultHttpDataSource.Factory().setConnectTimeoutMs(15_000).setReadTimeoutMs(75_000)
         // The file is still arriving, so the player may ask for a part that is a few seconds away: wait longer before giving up.
         val load = DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(data)).setLoadControl(load).build().apply {
+        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(data)).setLoadControl(load).setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build().apply {
+            // Releases often carry several soundtracks: take the Russian one first, the viewer can switch in the player's settings.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguages("rus", "ru").build()
             setMediaItem(MediaItem.fromUri(state.url))
             prepare()
             val resume = vm.position(state.resumeKey)
@@ -120,12 +123,12 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
         }
         player.addListener(listener)
         onDispose {
-            vm.savePosition(state.resumeKey, if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition)
+            vm.saveProgress(state, if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition, player.duration.coerceAtLeast(0))
             player.removeListener(listener)
             player.release()
         }
     }
-    LaunchedEffect(player) { while (true) { delay(10_000); if (player.isPlaying) vm.savePosition(state.resumeKey, player.currentPosition) } }
+    LaunchedEffect(player) { while (true) { delay(10_000); if (player.isPlaying) vm.saveProgress(state, player.currentPosition, player.duration.coerceAtLeast(0)) } }
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -134,6 +137,7 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
                 this.player = player
                 useController = true
                 controllerShowTimeoutMs = 4000
+                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> controlsVisible = visibility == View.VISIBLE })
                 setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -144,6 +148,16 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
             }
         },
     )
+    // The title appears with the controls, as in the big players.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = controlsVisible && error == null,
+        modifier = Modifier.align(Alignment.TopStart),
+        enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
+    ) {
+        Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(start = 56.dp, end = 56.dp, top = 28.dp, bottom = 56.dp)) {
+            Text(state.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
     val download = downloads.firstOrNull { it.record.id == state.downloadId }
     if (buffering && error == null) {
         Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
