@@ -42,6 +42,11 @@ object Search {
             }
             if (value > best) best = value
         }
+        // A name of someone in the film counts less than a title, so titles stay on top.
+        if (best == 0) for (person in item.searchPeople) {
+            val parts = person.split(' ')
+            if (terms.all { term -> parts.any { it.startsWith(term) } }) { best = 30; break }
+        }
         return best
     }
 }

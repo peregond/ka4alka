@@ -126,9 +126,9 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                     } else false
                 }
                 .graphicsLayer {
-                // Shrinks towards the right-hand edge, so the page never slides off the screen: its left edge makes room for the open menu.
-                val room = 150.dp.toPx() * railProgress
-                alpha = 1f - 0.55f * railProgress
+                // Moves aside, shrinking towards the right-hand edge so it never slides off the screen: the open menu stands on the freed strip with no panel of its own.
+                val room = 250.dp.toPx() * railProgress
+                alpha = 1f - 0.4f * railProgress
                 scaleX = if (size.width > 0f) 1f - room / size.width else 1f; scaleY = scaleX
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
             },
@@ -182,8 +182,7 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, enabled: Bool
     Box(
         Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxHeight().width(width)
             .clip(RoundedCornerShape(32.dp))
-            .background(if (open) Color(0xF21C1C1E) else Color.Transparent)
-            .onFocusChanged { onFocus(it.hasFocus) },
+                        .onFocusChanged { onFocus(it.hasFocus) },
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The app's own icon and name sit above the menu.

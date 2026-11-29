@@ -76,15 +76,17 @@ fun Focusable(
 
 /** A pill button. `primary` is the white call to action; the other is a translucent secondary. */
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false, enabled: Boolean = true) {
+fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false, enabled: Boolean = true, tint: Color? = null) {
     Focusable(onClick = { if (enabled) onClick() }, modifier = modifier.height(52.dp), shape = CircleShape, focusedScale = 1.05f) { focused ->
+        // A tinted button has two states: a quiet tone of its colour at rest, the full colour with dark ink when focused.
         val container = when {
+            tint != null -> if (focused) tint else tint.copy(alpha = 0.22f)
             primary && focused -> Color.White
             primary -> Color(0xF2FFFFFF)
             focused -> Color(0x40FFFFFF)
             else -> Color(0x26FFFFFF)
         }
-        val content = if (primary) KD.accentInk.copy(alpha = if (enabled) 1f else 0.5f) else Color.White.copy(alpha = if (enabled) 1f else 0.5f)
+        val content = if (tint != null) (if (focused) Color(0xFF06140F) else tint).copy(alpha = if (enabled) 1f else 0.5f) else if (primary) KD.accentInk.copy(alpha = if (enabled) 1f else 0.5f) else Color.White.copy(alpha = if (enabled) 1f else 0.5f)
         Row(Modifier.background(container).padding(horizontal = 26.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (icon != null) Icon(icon, null, tint = content, modifier = Modifier.size(24.dp))
             Text(text, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
