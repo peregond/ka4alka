@@ -71,7 +71,8 @@ private val genreChips = listOf<Pair<String?, String>>(
 fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
     val memory = LocalPageMemory.current
     var genre by remember(section) { mutableStateOf(memory.genres[section]) }
-    val items = remember(library, section, genre) { Shelves.browse(library, section, genre) }
+    val found = rememberOffMain(library, "browse:${section.name}:${genre ?: ""}") { Shelves.browse(library, section, genre) }
+    val items = found.orEmpty()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp), state = memory.grid("browse:${section.name}:${genre ?: ""}"), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp),
@@ -85,7 +86,7 @@ fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
                 }
             }
         }
-        if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Movie, "Ничего не нашлось", "Для этого жанра в библиотеке пока нет названий.", actionLabel = "Показать все", onAction = { genre = null; memory.genres[section] = null }) }
+        if (found != null && items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Movie, "Ничего не нашлось", "Для этого жанра в библиотеке пока нет названий.", actionLabel = "Показать все", onAction = { genre = null; memory.genres[section] = null }) }
         items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "browse:${section.name}") }
     }
 }
@@ -129,7 +130,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
         try { speech.launch(intent); voiceNote = null }
         catch (e: Exception) { voiceNote = "На этом телевизоре нет голосового ввода. Включи Google Ассистент или голосовую клавиатуру в настройках системы." }
     }
-    val popular = remember(library, section) { if (section == null) Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) else Shelves.browse(library, section, null).take(14) }
+    val popular = rememberOffMain(library, "popular:${section?.name ?: ""}") { if (section == null) Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) else Shelves.browse(library, section, null).take(14) }.orEmpty()
     LaunchedEffect(query, section, library) {
         delay(200)
         results = withContext(Dispatchers.Default) { Search.run(library.items, query, 90, section) }

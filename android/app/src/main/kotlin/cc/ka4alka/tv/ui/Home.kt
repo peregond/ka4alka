@@ -64,13 +64,14 @@ const val HERO_INTERVAL_MS = 8000L
 
 @Composable
 fun HomeScreen(vm: AppViewModel, library: Library) {
-    val hero = remember(library) { Shelves.hero(library) }
-    val shelves = remember(library) { Shelves.home(library) }
+    val hero = rememberOffMain(library, "hero") { Shelves.hero(library) }
+    val shelves = rememberOffMain(library, "home") { Shelves.home(library) }
     val update by vm.update.collectAsStateWithLifecycleCompat()
     val entries by vm.continueWatching.collectAsStateWithLifecycleCompat()
     // Cards of what the viewer started, with the entry that resumes it; a title the library no longer has is left out.
     val resume = remember(entries, library) { entries.mapNotNull { e -> library[e.mediaId]?.let { it to e } } }
     val memory = LocalPageMemory.current
+    if (hero == null || shelves == null) { LibrarySkeleton(); return }
     val listState = memory.list("home")
     // Taking focus must not leave the page scrolled past the top of the banner.
     LaunchedEffect(library) { delay(1200); if (listState.firstVisibleItemIndex == 0) listState.scrollToItem(0) }

@@ -154,7 +154,7 @@ fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier,
     val tracked = if (page != null) Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) memory.setFocused(page, cardKey) } else Modifier
     Column(modifier.width(width.dp)) {
         Focusable(onClick = onClick, modifier = Modifier.width(width.dp).height((width * 3 / 2).dp).then(tracked), shape = RoundedCornerShape(16.dp)) {
-            Poster(title.poster, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
+            Poster(remember(title.poster) { cardPoster(title.poster) }, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
             val rating = title.rating
             if (rating != null) RatingBadge(rating, title.ratingSource ?: "", Modifier.align(Alignment.TopEnd).padding(8.dp))
             // How far the viewer got, as a thin bar along the bottom of the poster.
@@ -263,3 +263,18 @@ fun RatingMark(value: Double, source: String, modifier: Modifier = Modifier) {
         Text(String.format(Locale.US, "%.1f", value), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }
 }
+
+/**
+ * A row of focusable items needs room at its ends: the focused item grows and gets a ring, and a scrolling row clips everything outside its own bounds.
+ * The row is made [inset] wider on both sides and its content padding must be [inset] too, so the first item stays where it was.
+ */
+fun Modifier.focusInset(inset: androidx.compose.ui.unit.Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val extra = inset.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * extra))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+    },
+)
+
+/** Cards show the smaller 342 px poster from the same image service: a fifth of the bytes to download and decode, and the shelves scroll lighter. */
+fun cardPoster(url: String?): String? = url?.replace("/t/p/w500/", "/t/p/w342/")
