@@ -145,7 +145,9 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
                 if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else if (item.poster != null) {
                     AsyncImage(item.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(60.dp).alpha(0.55f))
-                    Poster(item.poster, Modifier.align(Alignment.CenterEnd).padding(end = 130.dp).width(300.dp).height(450.dp), RoundedCornerShape(18.dp))
+                    // A poster fits inside the banner whatever its height is, and keeps its 2:3 shape.
+                    val posterHeight = heroHeight - 72.dp
+                    Poster(item.poster, Modifier.align(Alignment.CenterEnd).padding(end = 130.dp).height(posterHeight).width(posterHeight * 2 / 3), RoundedCornerShape(18.dp))
                 }
                 // Light scrims: the artwork stays visible, and only the left edge (under the text) and the very bottom (the way into the shelves) go dark.
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x1A000000), 0.4f to Color(0x00000000), 0.78f to Color(0x66000000), 1f to Color.Black)))

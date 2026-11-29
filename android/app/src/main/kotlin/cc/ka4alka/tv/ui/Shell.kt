@@ -105,7 +105,20 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
-    LaunchedEffect(screen, ready) { delay(500); if (railFocused) focusManager.moveFocus(FocusDirection.Right) }
+    val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
+    // Focus goes into the page after every page change, and again after a dialog closes. The content of a page may appear a moment after the page itself
+    // (lists are worked out off the main thread), and a closed dialog leaves nothing focused; so the step is retried for a few seconds instead of tried once.
+    // The menu is the one place that can always take focus, and from there one step to the right enters the page.
+    LaunchedEffect(screen, ready, tip, askExit) {
+        if (tip || askExit) return@LaunchedEffect
+        delay(400)
+        var tries = 0
+        while (!pageFocused && tries < 16) {
+            runCatching { railEntry.requestFocus() }
+            if (focusManager.moveFocus(FocusDirection.Right)) break
+            delay(250); tries++
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
@@ -153,7 +166,6 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
             }
         }
         if (askExit) ExitDialog(onStay = onStay, onLeave = onExit)
-        val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
         if (tip) LinkTipDialog(vm)
         val computer by vm.computer.collectAsStateWithLifecycleCompat()
         val note = computer.message
