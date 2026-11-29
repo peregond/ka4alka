@@ -22,7 +22,7 @@ static class PhoneDevicesTests
         var time=new Clock();int checks=0;
         void Check(bool ok,string what){if(!ok)throw new Exception("phone devices: "+what);checks++;Console.WriteLine("PASS: phone devices "+what);}
         // "live" stands for a file still downloading: it has no finished file on disk, only a stream the engine opens.
-        MediaFile? Resolve(string id,int index)=>id=="abc123"&&index==0?new(movie,"video/x-matroska"):id=="live"&&index==0?new(Path.Combine(directory,"missing.mkv"),"video/x-matroska",()=>Task.FromResult<Stream>(new MemoryStream(bytes))):null;
+        MediaFile? Resolve(string id,int index)=>id=="abc123"&&index==0?new(movie,"video/x-matroska"):id=="live"&&index==0?new(Path.Combine(directory,"missing.mkv"),"video/x-matroska",_=>Task.FromResult<Stream>(new MemoryStream(bytes))):null;
         try
         {
             string token;

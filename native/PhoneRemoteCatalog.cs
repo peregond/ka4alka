@@ -124,7 +124,7 @@ public sealed class PhoneRemoteCatalog(DownloadService downloads, Preferences pr
         var file=item.Files[index];
         if(!VideoFile(file.Name)||string.IsNullOrWhiteSpace(file.FullPath))return null;
         // A file still arriving is played through the engine's own stream, which fetches the pieces being asked for first.
-        if(file.Progress<100)return downloads.CanStream(item)?new MediaFile(file.FullPath,ContentType(file.Name),()=>downloads.OpenStreamAsync(item,index)):null;
+        if(file.Progress<100)return downloads.CanStream(item)?new MediaFile(file.FullPath,ContentType(file.Name),token=>downloads.OpenStreamAsync(item,index,token)):null;
         try{DownloadFiles.ValidatePath(item.Folder,file.FullPath);}catch(IOException){return null;}
         return File.Exists(file.FullPath)?new MediaFile(file.FullPath,ContentType(file.Name)):null;
     }

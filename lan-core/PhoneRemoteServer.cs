@@ -13,7 +13,7 @@ public sealed record RememberedDevice(string Id, string Name, string Hash, DateT
 /// <summary>A file the server may stream to a paired device; the resolver decides which files exist, never the request.</summary>
 /// <summary>A file a paired device may play. A finished file is read from <see cref="Path"/>; a file still downloading comes from <see cref="OpenAsync"/>,
 /// a seekable stream whose reads wait for the pieces they need (the torrent engine fetches those first), so the device can watch while the computer downloads.</summary>
-public sealed record MediaFile(string Path, string ContentType, Func<Task<Stream>>? OpenAsync = null);
+public sealed record MediaFile(string Path, string ContentType, Func<CancellationToken, Task<Stream>>? OpenAsync = null);
 
 /// <summary>Opt-in, local-subnet-only browser access. Credentials exist only in memory.</summary>
 public sealed class PhoneRemoteServer : IAsyncDisposable
@@ -311,10 +311,10 @@ public sealed class PhoneRemoteServer : IAsyncDisposable
         Stream input;
         try
         {
-            input = file.OpenAsync != null ? await file.OpenAsync()
+            input = file.OpenAsync != null ? await file.OpenAsync(lifetime.Token)
                 : new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
         await using (input)
         {
             var size = input.Length;
@@ -349,7 +349,10 @@ public sealed class PhoneRemoteServer : IAsyncDisposable
             var buffer = new byte[256 * 1024]; var remaining = length;
             while (remaining > 0)
             {
-                var read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), lifetime.Token);
+                int read;
+                // A file still downloading has one engine stream at a time: when the device seeks, the newer request replaces this one, which then simply ends.
+                try { read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), lifetime.Token); }
+                catch (Exception error) when (error is ObjectDisposedException or IOException || error is OperationCanceledException && !lifetime.IsCancellationRequested) { return; }
                 if (read == 0) break;
                 using var write = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); write.CancelAfter(TimeSpan.FromSeconds(30));
                 await stream.WriteAsync(buffer.AsMemory(0, read), write.Token);
