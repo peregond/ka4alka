@@ -225,8 +225,48 @@ private fun Similar(vm: AppViewModel, titles: List<Title>) {
     }
 }
 
+private val WatchBlue = Color(0xFF5AA9FF)
+private val DownloadGreen = Color(0xFF5BE3B5)
+
+/** The picture size in its own colour: 4K gold, Full HD blue, HD teal, anything lower grey, a camera copy red. */
+@Composable
+private fun QualityTag(release: Release) {
+    val color = when {
+        release.poor -> KD.warning
+        release.resolution >= 2160 -> Color(0xFFFFC857)
+        release.resolution >= 1080 -> Color(0xFF5AA9FF)
+        release.resolution >= 720 -> Color(0xFF5BE3B5)
+        else -> Color(0xFFB0B0B8)
+    }
+    Text(release.qualityLabel, color = color, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 3.dp))
+}
+
+/** "Звук: русский (дубляж), английский · Субтитры: есть": read from the release's name, so "не указан" means the name says nothing. */
+private fun languageLine(release: Release): String {
+    val sound = listOfNotNull(
+        if (release.russianAudio) (if (release.dubbed) "русский (дубляж)" else "русский") else null,
+        if (release.englishAudio) "английский" else null,
+    ).joinToString(", ").ifEmpty { "не указан" }
+    return "Звук: $sound  ·  Субтитры: ${if (release.subtitles) "есть" else "не указаны"}"
+}
+
+/** What a viewer can do with a release; asked when a computer is linked, because then there are two places to put it. */
+private enum class Ask { Watch, Download }
+
+@Composable
+private fun ChoiceDialog(title: String, options: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(KD.surface).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            options.forEachIndexed { i, (label, action) -> PillButton(label, onClick = { onDismiss(); action() }, primary = i == 0) }
+            PillButton("Отмена", onClick = onDismiss)
+        }
+    }
+}
+
 @Composable
 private fun ReleaseRow(release: Release, linked: Boolean, onWatch: () -> Unit, onDownload: () -> Unit, onComputer: () -> Unit) {
+    var ask by remember { mutableStateOf<Ask?>(null) }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xCC1C1C1E)).padding(horizontal = 22.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -235,16 +275,24 @@ private fun ReleaseRow(release: Release, linked: Boolean, onWatch: () -> Unit, o
             Text(release.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (release.recommended) TagText("Рекомендуем", color = KD.accent)
-                TagText(release.qualityLabel, color = if (release.poor) KD.warning else Color.White)
+                QualityTag(release)
                 if (release.hdr) TagText("HDR")
-                if (release.englishAudio && !release.russianAudio) TagText("Англ. звук")
-                if (release.russianAudio) TagText(if (release.dubbed) "Дубляж" else "Рус. звук")
-                if (release.subtitles) TagText("Субтитры")
                 Text(listOfNotNull(release.size?.let { formatBytes(it) }, "↑ ${release.seeds}", release.source).joinToString("  ·  "), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
             }
+            Text(languageLine(release), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        PillButton("Смотреть", onClick = onWatch, icon = Icons.Filled.PlayArrow, primary = release.recommended)
-        PillButton("Скачать", onClick = onDownload, icon = Icons.Filled.Download)
-        if (linked) PillButton("На ПК", onClick = onComputer, icon = Icons.Filled.Computer)
+        PillButton("Смотреть", onClick = { if (linked) ask = Ask.Watch else onWatch() }, icon = Icons.Filled.PlayArrow, tint = WatchBlue)
+        PillButton("Скачать", onClick = { if (linked) ask = Ask.Download else onDownload() }, icon = Icons.Filled.Download, tint = DownloadGreen)
+    }
+    when (ask) {
+        Ask.Watch -> ChoiceDialog("Как смотреть?", listOf(
+            "Смотреть здесь: скачивается на телевизор" to onWatch,
+            "Скачать на компьютер, смотреть с него потом" to onComputer,
+        )) { ask = null }
+        Ask.Download -> ChoiceDialog("Куда скачать?", listOf(
+            "На телевизор" to onDownload,
+            "На компьютер" to onComputer,
+        )) { ask = null }
+        null -> Unit
     }
 }
