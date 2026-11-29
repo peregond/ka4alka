@@ -87,7 +87,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
         val wide = backdrops[title.id]
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             item { HeaderCard(vm, title, wide, title.id in saved, loaded, toTop) }
-            if (title.cast.isNotEmpty()) item(key = "cast") { Cast(title.directors.take(2) + title.cast.take(14), memory.list("detail:cast:${title.id}")) { person -> memory.searchQuery = person.name; memory.searchSection = null; vm.open(Screen.Search) } }
+            if (title.cast.isNotEmpty()) item(key = "cast") { Cast(title.directors.take(2) + title.cast.take(14), memory.list("detail:cast:${title.id}")) { person -> memory.searchQuery = person.name; memory.searchSection = null; vm.stack.add(Screen.Search) } }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Раздачи", color = Color.White, style = MaterialTheme.typography.headlineSmall)
