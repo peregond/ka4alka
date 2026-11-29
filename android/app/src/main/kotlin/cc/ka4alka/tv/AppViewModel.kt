@@ -347,16 +347,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun position(key: String): Long = app.prefs.position(key)
+    fun isWatched(key: String): Boolean = app.prefs.watched(key)
 
     /** What the viewer was in the middle of, newest first; the home page shows it as the first shelf. */
     val continueWatching = MutableStateFlow(app.prefs.continueList)
 
     /** Remembers where playback is: for resuming, and as a "continue watching" card until the film is nearly over. */
     fun saveProgress(state: Playback.Playing, position: Long, duration: Long) {
-        app.prefs.setPosition(state.resumeKey, position)
+        val finished = duration > 0 && position >= duration * 0.95
+        // A finished file is marked as watched and starts from the beginning next time.
+        if (finished) { app.prefs.markWatched(state.resumeKey); app.prefs.setPosition(state.resumeKey, 0) }
+        else app.prefs.setPosition(state.resumeKey, position)
         val id = state.mediaId ?: return
         val others = continueWatching.value.filterNot { it.mediaId == id }
-        val finished = duration > 0 && position >= duration * 0.95
         val next = if (finished || position < 30_000) others
         else (listOf(ContinueEntry(id, state.downloadId, state.fileIndex, state.title, position, duration, System.currentTimeMillis())) + others).take(12)
         if (next != continueWatching.value) { continueWatching.value = next; app.prefs.continueList = next }
