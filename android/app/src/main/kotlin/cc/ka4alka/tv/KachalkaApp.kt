@@ -2,6 +2,7 @@ package cc.ka4alka.tv
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import cc.ka4alka.core.BackdropClient
 import cc.ka4alka.core.JavaHttp
 import cc.ka4alka.core.TorrentEngine
@@ -32,9 +33,16 @@ class KachalkaApp : Application(), ImageLoaderFactory {
     @Synchronized
     fun ensureEngine() {
         if (engineStarted) return
-        engine.start()
+        // The outcome goes to the log: a release build that shrinks code can be checked for a working engine from the outside.
+        try {
+            engine.start()
+        } catch (e: Throwable) {
+            Log.e("Kachalka", "engine failed to start", e)
+            throw e
+        }
         engine.setLimits(prefs.downloadLimitKbps, prefs.uploadLimitKbps)
         engineStarted = true
+        Log.i("Kachalka", "engine started")
         DownloadService.sync(this)
     }
 
