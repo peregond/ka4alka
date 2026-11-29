@@ -139,13 +139,16 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
 private fun Cast(people: List<Person>) {
     Column {
         Text("В ролях", color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 14.dp))
-        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
+        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
             items(people, key = { it.role + it.name }) { person ->
+                // The cards take focus, so the remote walks along the cast instead of jumping over it; the focused one is lit.
+                Focusable(onClick = {}, shape = RoundedCornerShape(18.dp), focusedScale = 1.06f, ring = false) { focused ->
                 // Round photo, then the name and the role, all centred on the photo. The first name always sits on the first line and the rest on the second, so every card has the same shape.
-                Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(136.dp).background(if (focused) Color(0x33FFFFFF) else Color.Transparent).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Poster(person.photoUrl, Modifier.size(104.dp), CircleShape, person = true)
                     Text(person.name.trim().split(Regex("\\s+"), limit = 2).joinToString("\n"), color = Color.White, style = MaterialTheme.typography.bodyMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
                     Text(if (person.role.startsWith("Режисс")) "Режиссёр" else "Актёр", color = KD.textTertiary, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                }
                 }
             }
         }
