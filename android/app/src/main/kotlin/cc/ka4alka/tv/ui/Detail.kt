@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,6 +67,8 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     LaunchedEffect(title.id) { vm.loadBackdrop(title); vm.loadReleases(title) }
     val loaded = releases[title.id]
     var season by remember(title.id) { mutableStateOf<Int?>(null) }
+    // Titles of the same section that share the most genres, the better rated first; worked out off the main thread.
+    val similar = rememberOffMain(library, "similar:${title.id}") { similarTo(library, title) }
 
     Box(Modifier.fillMaxSize()) {
         val wide = backdrops[title.id]
@@ -79,7 +82,16 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
                 }
             }
             when (loaded) {
-                null, Releases.Loading -> item { Text("Ищем раздачи на трекерах…", color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge) }
+                null, Releases.Loading -> {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            CircularProgressIndicator(color = KD.accent, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                            Text("Ищем раздачи на трекерах…", color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    // Grey blocks hold the place of the rows that are about to arrive, so the page does not jump when they do.
+                    items(3) { Shimmer(Modifier.fillMaxWidth().height(86.dp), RoundedCornerShape(16.dp)) }
+                }
                 is Releases.Loaded -> {
                     val seasons = loaded.items.mapNotNull { it.season }.distinct().sorted()
                     if (title.section == Section.Series && seasons.isNotEmpty()) item {
@@ -99,6 +111,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
                     items(rows, key = { it.id }) { release -> ReleaseRow(release, linked = computer.linked, onWatch = { vm.watch(title, release) }, onDownload = { vm.downloadWithTip { vm.download(title, release) } }, onComputer = { vm.sendToComputer(title, release) }) }
                 }
             }
+            if (!similar.isNullOrEmpty()) item(key = "similar") { Similar(vm, similar) }
         }
     }
 }
@@ -157,6 +170,31 @@ private fun Cast(people: List<Person>) {
                 }
                 }
             }
+        }
+    }
+}
+
+/** Up to twenty titles that look like [title]: the same section, at least two shared genres (one when it has only one), most in common first, then by rating. */
+private fun similarTo(library: Library, title: Title): List<Title> {
+    val mine = title.genreKeys.toSet()
+    if (mine.isEmpty()) return emptyList()
+    val need = minOf(2, mine.size)
+    return library.items.asSequence()
+        .filter { it.id != title.id && it.section == title.section }
+        .map { it to it.genreKeys.count { key -> key in mine } }
+        .filter { it.second >= need }
+        .sortedWith(compareByDescending<Pair<Title, Int>> { it.second }.thenByDescending { it.first.rating ?: 0.0 })
+        .map { it.first }
+        .take(20)
+        .toList()
+}
+
+@Composable
+private fun Similar(vm: AppViewModel, titles: List<Title>) {
+    Column {
+        Text("Похожее", color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 6.dp))
+        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+            items(titles, key = { it.id }) { other -> PosterCard(other, onClick = { vm.open(Screen.Detail(other.id)) }) }
         }
     }
 }

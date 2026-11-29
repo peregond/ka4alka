@@ -238,6 +238,25 @@ fun LibrarySkeleton() {
     }
 }
 
+/** The first screen while the library loads: the app's icon breathing on black, then the home page appears in its place. */
+@Composable
+fun Splash(text: String) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "splash")
+    val pulse by transition.animateFloat(
+        initialValue = 0.6f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "splashPulse",
+    )
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(cc.ka4alka.tv.R.drawable.ic_launcher), null,
+            Modifier.size(112.dp).clip(RoundedCornerShape(30.dp)).graphicsLayer { alpha = pulse; scaleX = 0.94f + 0.06f * pulse; scaleY = scaleX },
+        )
+        Text("Качалка", color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 26.dp))
+        Text(text, color = KD.textTertiary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
 /** An empty page: a large icon in a tinted circle, a title, a hint and, when there is something to do about it, a button. */
 @Composable
 fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}) {

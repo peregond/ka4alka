@@ -135,10 +135,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         ) {
             PageEnter(Pair(screen, ready)) {
             when (val state = library) {
-                LibraryState.Loading -> Box(Modifier.fillMaxSize()) {
-                    LibrarySkeleton()
-                    Text("Загружаем библиотеку…", color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
-                }
+                LibraryState.Loading -> Splash("Загружаем библиотеку…")
                 is LibraryState.Failed -> when (screen) {
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
@@ -154,7 +151,8 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Computer -> ComputerScreen(vm)
                     Screen.Settings -> SettingsScreen(vm)
-                    is Screen.Detail -> DetailScreen(vm, state.library, screen.id)
+                    // Keyed by the title: a title opened from another one's "Похожее" row starts at its own top, not at the scroll position of the page it replaces.
+                    is Screen.Detail -> androidx.compose.runtime.key(screen.id) { DetailScreen(vm, state.library, screen.id) }
                     Screen.Player -> Unit
                 }
             }
