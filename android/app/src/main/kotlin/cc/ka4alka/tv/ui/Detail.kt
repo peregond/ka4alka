@@ -122,7 +122,7 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 title.kinopoisk?.let { RatingBadge(it, "КП") }
                 title.imdb?.let { RatingBadge(it, "IMDb") }
-                Text(listOfNotNull(title.year.takeIf { it > 0 }?.toString(), title.genres.take(4).joinToString(", ").ifBlank { null }, title.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(listOfNotNull(title.year.takeIf { it > 0 }?.toString(), title.genres.take(4).joinToString(", ").ifBlank { null }, title.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

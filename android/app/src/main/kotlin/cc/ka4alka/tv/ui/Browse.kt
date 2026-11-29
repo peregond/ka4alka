@@ -1,5 +1,10 @@
 package cc.ka4alka.tv.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +26,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +85,7 @@ fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
                 }
             }
         }
-        if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Ничего не нашлось", "Для этого жанра в библиотеке пока нет названий.") }
+        if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Movie, "Ничего не нашлось", "Для этого жанра в библиотеке пока нет названий.", actionLabel = "Показать все", onAction = { genre = null; memory.genres[section] = null }) }
         items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "browse:${section.name}") }
     }
 }
@@ -93,7 +101,7 @@ fun SavedScreen(vm: AppViewModel, library: Library) {
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { Text("Сохранённое", color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 8.dp)) }
-        if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Пока пусто", "Нажми на сердечко в карточке фильма или сериала, и он появится здесь.") }
+        if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Favorite, "В сохранённом пока пусто", "Нажми на сердечко в карточке фильма или сериала, и он появится здесь.", actionLabel = "Смотреть фильмы", onAction = { vm.open(Screen.Movies) }) }
         items(items, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "saved") }
     }
 }
@@ -105,6 +113,23 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
     val query = memory.searchQuery
     val section = memory.searchSection
     var results by remember { mutableStateOf(memory.searchResults) }
+    // Voice input goes through the system's own recogniser (Google's on Android TV): the same panel as the remote's microphone, no permission needed here.
+    var voiceNote by remember { mutableStateOf<String?>(null) }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrEmpty()) { memory.searchQuery = heard; voiceNote = null }
+    }
+    val startVoice = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Назови фильм или сериал")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try { speech.launch(intent); voiceNote = null }
+        catch (e: Exception) { voiceNote = "На этом телевизоре нет голосового ввода. Включи Google Ассистент или голосовую клавиатуру в настройках системы." }
+    }
+    val popular = remember(library, section) { if (section == null) Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) else Shelves.browse(library, section, null).take(14) }
     LaunchedEffect(query, section, library) {
         delay(200)
         results = withContext(Dispatchers.Default) { Search.run(library.items, query, 90, section) }
@@ -134,7 +159,9 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    RoundButton(Icons.Filled.Mic, "Голосовой ввод", onClick = startVoice)
                 }
+                voiceNote?.let { Text(it, color = KD.warning, style = MaterialTheme.typography.bodyMedium) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Chip("Всё", section == null, { memory.searchSection = null })
                     Chip("Фильмы", section == Section.Movies, { memory.searchSection = Section.Movies })
@@ -142,8 +169,20 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                 }
             }
         }
-        if (query.isBlank()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Что смотрим?", "Введи название по-русски или по-английски. Голосовой ввод работает через микрофон на пульте.") }
-        else if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Message("Ничего не нашлось", "Проверь написание или попробуй другое название.") }
+        if (query.isBlank()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Популярное сейчас", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                    Text("Введи название по-русски или по-английски, а чтобы продиктовать, нажми на микрофон справа от строки.", color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LazyRow(Modifier.bleed(56.dp), state = memory.list("search:popular"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
+                    items(popular, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "search", group = "popular") }
+                }
+            }
+        }
+        else if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Search, "Ничего не нашлось", "Проверь написание или попробуй другое название.") }
         items(results, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "search") }
     }
 }

@@ -64,6 +64,9 @@ class Prefs(private val context: Context) {
         set(value) { store.edit().putString("continueList", value.joinToString("\n") { it.encode() }).apply() }
 
     fun position(key: String): Long = store.getLong("pos:$key", 0)
+    /** A file watched to the end: kept apart from the position, which is reset so the next viewing starts from the beginning. */
+    fun watched(key: String): Boolean = store.getBoolean("seen:$key", false)
+    fun markWatched(key: String) { store.edit().putBoolean("seen:$key", true).apply() }
     fun setPosition(key: String, value: Long) { store.edit().putLong("pos:$key", value).apply() }
 
     /** Folders the user can pick: the app's own space on every volume the device offers (internal storage, USB drives, SD cards). */
