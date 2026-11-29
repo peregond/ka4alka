@@ -169,12 +169,12 @@ fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = modifier.padding(start = 56.dp, bottom = 14.dp))
+    Text(text, color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = modifier.padding(start = 56.dp + LEFT_INSET, bottom = 14.dp))
 }
 
 @Composable
 fun Message(title: String, text: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, color = Color.White, style = MaterialTheme.typography.headlineMedium)
         Text(text, color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge)
     }
@@ -201,9 +201,9 @@ fun formatEta(seconds: Long?): String = when {
 }
 
 /**
- * Lets a row run to the screen edges: [margin] on the right, and on the left as far as the screen edge, under the menu strip (the shell's page starts [LEFT_INSET] from the edge).
- * The row's content padding at the start must be the page margin plus [LEFT_INSET], so the first item still lines up with the page margin.
- * Posters then slide away under the menu instead of being cut off in the middle of the screen.
+ * Lets a row run to the screen edges: [margin] on the right, and on the left as far as the screen edge.
+ * The page starts at the screen's left edge (the menu is drawn over it), and its own left padding is the page margin plus [LEFT_INSET];
+ * a row inside that padding grows back by the same amount, so the first item still lines up with the page margin and posters slide away under the menu.
  */
 val LEFT_INSET = 84.dp
 fun Modifier.bleed(margin: androidx.compose.ui.unit.Dp): Modifier = this.then(
@@ -230,7 +230,7 @@ fun Shimmer(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(14.
 /** The shape of the home page while the library loads: a banner and two rows of posters. */
 @Composable
 fun LibrarySkeleton() {
-    Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Shimmer(Modifier.fillMaxWidth().height(300.dp), RoundedCornerShape(24.dp))
         repeat(2) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { repeat(9) { Shimmer(Modifier.width(150.dp).height(225.dp), RoundedCornerShape(16.dp)) } }

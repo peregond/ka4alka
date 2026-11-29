@@ -56,7 +56,7 @@ fun SettingsScreen(vm: AppViewModel) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item { Text("Настройки", color = Color.White, style = MaterialTheme.typography.headlineLarge) }
 
         item {

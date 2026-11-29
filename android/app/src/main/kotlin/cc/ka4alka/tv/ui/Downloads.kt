@@ -41,7 +41,7 @@ import cc.ka4alka.tv.AppViewModel
 fun DownloadsScreen(vm: AppViewModel) {
     val downloads by vm.downloads.collectAsStateWithLifecycleCompat()
     var deleting by remember { mutableStateOf<DownloadState?>(null) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text("Загрузки", color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 10.dp)) }
         if (downloads.isEmpty()) item { Message("Здесь пусто", "Выбери фильм, нажми «Скачать» или «Смотреть» — раздача появится в этом списке и продолжит скачиваться.") }
         items(downloads, key = { it.record.id }) { state ->

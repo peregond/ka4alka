@@ -58,7 +58,7 @@ import coil.compose.AsyncImage
 @Composable
 fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     val title = library[id]
-    if (title == null) { Message("Не нашли карточку", "Возможно, библиотека обновилась. Вернись назад и попробуй ещё раз."); return }
+    if (title == null) { Message("Не нашли карточку", "Возможно, библиотека обновилась. Вернись назад и попробуй ещё раз.", Modifier.padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 56.dp)); return }
     val backdrops by vm.backdrops.collectAsStateWithLifecycleCompat()
     val releases by vm.releases.collectAsStateWithLifecycleCompat()
     val saved by vm.saved.collectAsStateWithLifecycleCompat()
@@ -76,7 +76,7 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9000000), Color(0x80000000), Color(0x1A000000)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color(0x00000000), 1f to Color(0xF2000000))))
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             item { Header(vm, title, title.id in saved, loaded) }
             if (title.cast.isNotEmpty()) item { Cast(title.directors.take(2) + title.cast.take(14)) }
             item {
