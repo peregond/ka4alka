@@ -105,7 +105,15 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
-    LaunchedEffect(screen, ready) { delay(500); if (railFocused) focusManager.moveFocus(FocusDirection.Right) }
+    // The page's content may appear a moment after the page itself (lists are computed off the main thread), so the step into the page is retried for a few seconds instead of tried once.
+    LaunchedEffect(screen, ready) {
+        delay(400)
+        var tries = 0
+        while (railFocused && tries < 16) {
+            if (focusManager.moveFocus(FocusDirection.Right)) break
+            delay(250); tries++
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
