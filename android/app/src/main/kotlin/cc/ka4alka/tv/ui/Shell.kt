@@ -119,13 +119,20 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         val stamp = keyStamp.get()
         delay(400)
         var tries = 0
+        var stuck = 0
         while (!pageFocused && keyStamp.get() == stamp && tries < 160) {
             if (!anyFocus) {
                 // Nothing holds focus: take the first focusable of the tree (the page comes before the menu in it); the menu itself only if that fails.
                 if (!focusManager.moveFocus(FocusDirection.Next)) runCatching { railEntry.requestFocus() }
-            } else {
-                // Focus is in the menu: one step to the right enters the page, once the page has anything to focus.
-                focusManager.moveFocus(FocusDirection.Right)
+            } else if (!focusManager.moveFocus(FocusDirection.Right)) {
+                // Focus is in the menu and a step to the right finds nothing (the page may still be empty, or its first item is not to the right of this menu item):
+                // after a while start over from the top of the tree, whose first focusable is the first item of the page. An empty page just gives the focus back to the menu.
+                stuck++
+                if (stuck % 6 == 0) {
+                    android.util.Log.i("Kachalka", "focus: no step to the right after $stuck tries on $screen, starting from the top")
+                    focusManager.clearFocus(force = true)
+                    focusManager.moveFocus(FocusDirection.Next)
+                }
             }
             if (pageFocused) break
             delay(250); tries++
