@@ -147,14 +147,15 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
                     AsyncImage(item.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(60.dp).alpha(0.55f))
                     Poster(item.poster, Modifier.align(Alignment.CenterEnd).padding(end = 130.dp).width(300.dp).height(450.dp), RoundedCornerShape(18.dp))
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x33000000), Color(0x00000000), Color(0xD9000000), Color.Black))))
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0x99000000), Color(0x00000000)))))
+                // Light scrims: the artwork stays visible, and only the left edge (under the text) and the very bottom (the way into the shelves) go dark.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x1A000000), 0.4f to Color(0x00000000), 0.78f to Color(0x66000000), 1f to Color.Black)))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xA6000000), Color(0x4D000000), Color(0x00000000)))))
                 HeroText(item)
             }
         }
         // The buttons stay put while slides change, so remote focus is never lost to a slide swap.
         val current = items[index]
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp + LEFT_INSET, bottom = 44.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp + LEFT_INSET, bottom = 100.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             PillButton("Подробнее", onClick = { vm.open(Screen.Detail(current.id)) }, primary = true)
             val isSaved = current.id in saved
             RoundButton(if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (isSaved) "Убрать из сохранённого" else "В сохранённое", onClick = { vm.toggleSaved(current.id) }, active = isSaved)
@@ -169,7 +170,7 @@ fun HeroBanner(vm: AppViewModel, items: List<Title>, heroHeight: androidx.compos
 
 @Composable
 private fun HeroText(item: Title) {
-    Column(Modifier.fillMaxSize().padding(start = 56.dp + LEFT_INSET, end = 56.dp, bottom = 108.dp), verticalArrangement = Arrangement.Bottom) {
+    Column(Modifier.fillMaxSize().padding(start = 56.dp + LEFT_INSET, end = 56.dp, bottom = 164.dp), verticalArrangement = Arrangement.Bottom) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.AutoAwesome, null, tint = KD.accent, modifier = Modifier.size(22.dp))
             Text("Актуальное", color = KD.accent, style = MaterialTheme.typography.titleMedium)
