@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -70,11 +73,21 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     // Titles of the same section that share the most genres, the better rated first; worked out off the main thread.
     val similar = rememberOffMain(library, "similar:${title.id}") { similarTo(library, title) }
 
+    // Filters of the releases: quality, Russian sound, subtitles.
+    var quality by remember(title.id) { mutableStateOf<Int?>(null) }
+    var russian by remember(title.id) { mutableStateOf(false) }
+    var subtitles by remember(title.id) { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // The header's buttons are the top of the page: when one takes focus, the page scrolls back up to the title instead of leaving it cut off.
+    val toTop: () -> Unit = { scope.launch { listState.animateScrollToItem(0) } }
+    val memory = LocalPageMemory.current
+
     Box(Modifier.fillMaxSize()) {
         val wide = backdrops[title.id]
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            item { HeaderCard(vm, title, wide, title.id in saved, loaded) }
-            if (title.cast.isNotEmpty()) item { Cast(title.directors.take(2) + title.cast.take(14)) }
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            item { HeaderCard(vm, title, wide, title.id in saved, loaded, toTop) }
+            if (title.cast.isNotEmpty()) item(key = "cast") { Cast(title.directors.take(2) + title.cast.take(14), memory.list("detail:cast:${title.id}")) { person -> memory.searchQuery = person.name; memory.searchSection = null; vm.open(Screen.Search) } }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Раздачи", color = Color.White, style = MaterialTheme.typography.headlineSmall)
@@ -100,7 +113,16 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
                             items(seasons) { s -> Chip("Сезон $s", season == s, { season = s }) }
                         }
                     }
-                    val rows = loaded.items.filter { season == null || it.season == season }
+                    val sizes = listOf(2160 to "4K", 1080 to "1080p", 720 to "720p").filter { (q, _) -> loaded.items.any { qualityBucket(it) == q } }
+                    item {
+                        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 10.dp, bottom = 10.dp)) {
+                            item { Chip("Все раздачи", quality == null && !russian && !subtitles, { quality = null; russian = false; subtitles = false }) }
+                            items(sizes) { (q, label) -> Chip(label, quality == q, { quality = if (quality == q) null else q }) }
+                            item { Chip("Русская озвучка", russian, { russian = !russian }) }
+                            item { Chip("Субтитры", subtitles, { subtitles = !subtitles }) }
+                        }
+                    }
+                    val rows = loaded.items.filter { (season == null || it.season == season) && (quality == null || qualityBucket(it) == quality) && (!russian || it.russianAudio || it.dubbed) && (!subtitles || it.subtitles) }
                     if (rows.isEmpty()) item {
                         Text(
                             if (loaded.failed.isNotEmpty()) "Источники сейчас не отвечают (${loaded.failed.joinToString(", ")}). Проверь интернет и обнови список."
@@ -118,19 +140,19 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
 
 /** The top of the page as a rounded card, like the Mac app: the cover behind, the poster and the facts in front. */
 @Composable
-private fun HeaderCard(vm: AppViewModel, title: Title, wide: String?, saved: Boolean, releases: Releases?) {
+private fun HeaderCard(vm: AppViewModel, title: Title, wide: String?, saved: Boolean, releases: Releases?, onTop: () -> Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(KD.surface)) {
         if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         else if (title.poster != null) AsyncImage(title.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().blur(22.dp).alpha(0.9f))
         // Dark on the left and at the bottom to read the text, open elsewhere so the picture shows.
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0x99000000), Color(0x33000000)))))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color(0x00000000), 1f to Color(0xCC000000))))
-        Box(Modifier.padding(32.dp)) { Header(vm, title, saved, releases) }
+        Box(Modifier.padding(32.dp)) { Header(vm, title, saved, releases, onTop) }
     }
 }
 
 @Composable
-private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Releases?) {
+private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Releases?, onTop: () -> Unit) {
     val resumeEntry = vm.continueWatching.collectAsStateWithLifecycleCompat().value.firstOrNull { it.mediaId == title.id }
     val best = (releases as? Releases.Loaded)?.items?.firstOrNull { it.recommended } ?: (releases as? Releases.Loaded)?.items?.firstOrNull { !it.poor && it.seeds > 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
@@ -144,7 +166,7 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
                 Text(listOfNotNull(title.year.takeIf { it > 0 }?.toString(), title.genres.take(4).joinToString(", ").ifBlank { null }, title.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 10.dp).onFocusChanged { if (it.hasFocus) onTop() }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (resumeEntry != null) PillButton("Продолжить · ${remainingLabel(resumeEntry)}", onClick = { vm.resumeWatching(resumeEntry) }, icon = Icons.Filled.PlayArrow, primary = true)
                 if (best != null) PillButton("Смотреть · ${best.qualityLabel}", onClick = { vm.watch(title, best) }, icon = Icons.Filled.PlayArrow, primary = resumeEntry == null)
                 else PillButton(if (releases is Releases.Loaded) "Нет раздач" else "Ищем раздачи…", onClick = {}, icon = Icons.Filled.PlayArrow, primary = true, enabled = false)
@@ -154,14 +176,15 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun Cast(people: List<Person>) {
+private fun Cast(people: List<Person>, state: androidx.compose.foundation.lazy.LazyListState, onPerson: (Person) -> Unit) {
     Column {
         Text("В ролях", color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 14.dp))
-        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+        LazyRow(Modifier.bleed(56.dp).focusRestorer(), state = state, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
             items(people, key = { it.role + it.name }) { person ->
                 // The cards take focus, so the remote walks along the cast instead of jumping over it; the focused one is lit.
-                Focusable(onClick = {}, shape = RoundedCornerShape(18.dp), focusedScale = 1.06f, ring = false) { focused ->
+                Focusable(onClick = { onPerson(person) }, shape = RoundedCornerShape(18.dp), focusedScale = 1.06f, ring = false) { focused ->
                 // Round photo, then the name and the role, all centred on the photo. The first name always sits on the first line and the rest on the second, so every card has the same shape.
                 Column(Modifier.width(136.dp).background(if (focused) Color(0x33FFFFFF) else Color.Transparent).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Poster(person.photoUrl, Modifier.size(104.dp), CircleShape, person = true)
@@ -173,6 +196,9 @@ private fun Cast(people: List<Person>) {
         }
     }
 }
+
+/** The release's picture size as one of the filter buckets: 2160 (4K), 1080 or 720; 0 for anything else. */
+private fun qualityBucket(release: Release): Int = when { release.resolution >= 2160 -> 2160; release.resolution >= 1000 -> 1080; release.resolution >= 600 -> 720; else -> 0 }
 
 /** Up to twenty titles that look like [title]: the same section, at least two shared genres (one when it has only one), most in common first, then by rating. */
 private fun similarTo(library: Library, title: Title): List<Title> {
@@ -211,6 +237,7 @@ private fun ReleaseRow(release: Release, linked: Boolean, onWatch: () -> Unit, o
                 if (release.recommended) TagText("Рекомендуем", color = KD.accent)
                 TagText(release.qualityLabel, color = if (release.poor) KD.warning else Color.White)
                 if (release.hdr) TagText("HDR")
+                if (release.englishAudio && !release.russianAudio) TagText("Англ. звук")
                 if (release.russianAudio) TagText(if (release.dubbed) "Дубляж" else "Рус. звук")
                 if (release.subtitles) TagText("Субтитры")
                 Text(listOfNotNull(release.size?.let { formatBytes(it) }, "↑ ${release.seeds}", release.source).joinToString("  ·  "), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
