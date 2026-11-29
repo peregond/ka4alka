@@ -116,8 +116,15 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         delay(400)
         var tries = 0
         while (!pageFocused && tries < 16) {
-            if (!anyFocus) runCatching { railEntry.requestFocus() }
-            if (focusManager.moveFocus(FocusDirection.Right)) break
+            if (!anyFocus) {
+                // Nothing holds focus: take the first focusable of the tree (the page comes before the menu in it); the menu itself only if that fails.
+                if (!focusManager.moveFocus(FocusDirection.Next)) runCatching { railEntry.requestFocus() }
+            } else {
+                // Focus is in the menu: one step to the right enters the page, once the page has anything to focus.
+                focusManager.moveFocus(FocusDirection.Right)
+            }
+            android.util.Log.i("Kachalka", "focus step $tries: anyFocus=$anyFocus pageFocused=$pageFocused railFocused=$railFocused screen=$screen")
+            if (pageFocused) break
             delay(250); tries++
         }
     }
