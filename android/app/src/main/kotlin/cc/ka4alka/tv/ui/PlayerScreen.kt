@@ -149,6 +149,10 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
                 controllerShowTimeoutMs = 4000
                 setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> controlsVisible = visibility == View.VISIBLE })
                 setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                // One file at a time: the empty "previous" and "next" buttons only get in the way; the subtitles button stays within reach.
+                setShowNextButton(false)
+                setShowPreviousButton(false)
+                setShowSubtitleButton(true)
                 isFocusable = true
                 isFocusableInTouchMode = true
                 keepScreenOn = true

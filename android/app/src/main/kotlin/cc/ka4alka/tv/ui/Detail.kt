@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,18 +67,13 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
     LaunchedEffect(title.id) { vm.loadBackdrop(title); vm.loadReleases(title) }
     val loaded = releases[title.id]
     var season by remember(title.id) { mutableStateOf<Int?>(null) }
+    // Titles of the same section that share the most genres, the better rated first; worked out off the main thread.
+    val similar = rememberOffMain(library, "similar:${title.id}") { similarTo(library, title) }
 
     Box(Modifier.fillMaxSize()) {
         val wide = backdrops[title.id]
-        // The cover fills the page behind the text: the wide artwork when the server has it, otherwise the poster scaled up and softened.
-        if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else if (title.poster != null) AsyncImage(title.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(22.dp).alpha(0.9f))
-        // Light scrims: dark enough on the left and at the bottom to read the text, open elsewhere so the picture shows.
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xD9000000), Color(0x80000000), Color(0x1A000000)))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color(0x00000000), 1f to Color(0xF2000000))))
-
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 40.dp, bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            item { Header(vm, title, title.id in saved, loaded) }
+            item { HeaderCard(vm, title, wide, title.id in saved, loaded) }
             if (title.cast.isNotEmpty()) item { Cast(title.directors.take(2) + title.cast.take(14)) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -86,7 +82,16 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
                 }
             }
             when (loaded) {
-                null, Releases.Loading -> item { Text("Ищем раздачи на трекерах…", color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge) }
+                null, Releases.Loading -> {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            CircularProgressIndicator(color = KD.accent, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                            Text("Ищем раздачи на трекерах…", color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    // Grey blocks hold the place of the rows that are about to arrive, so the page does not jump when they do.
+                    items(3) { Shimmer(Modifier.fillMaxWidth().height(86.dp), RoundedCornerShape(16.dp)) }
+                }
                 is Releases.Loaded -> {
                     val seasons = loaded.items.mapNotNull { it.season }.distinct().sorted()
                     if (title.section == Section.Series && seasons.isNotEmpty()) item {
@@ -106,7 +111,21 @@ fun DetailScreen(vm: AppViewModel, library: Library, id: String) {
                     items(rows, key = { it.id }) { release -> ReleaseRow(release, linked = computer.linked, onWatch = { vm.watch(title, release) }, onDownload = { vm.downloadWithTip { vm.download(title, release) } }, onComputer = { vm.sendToComputer(title, release) }) }
                 }
             }
+            if (!similar.isNullOrEmpty()) item(key = "similar") { Similar(vm, similar) }
         }
+    }
+}
+
+/** The top of the page as a rounded card, like the Mac app: the cover behind, the poster and the facts in front. */
+@Composable
+private fun HeaderCard(vm: AppViewModel, title: Title, wide: String?, saved: Boolean, releases: Releases?) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(KD.surface)) {
+        if (wide != null) AsyncImage(wide, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        else if (title.poster != null) AsyncImage(title.poster, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().blur(22.dp).alpha(0.9f))
+        // Dark on the left and at the bottom to read the text, open elsewhere so the picture shows.
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0x99000000), Color(0x33000000)))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color(0x00000000), 1f to Color(0xCC000000))))
+        Box(Modifier.padding(32.dp)) { Header(vm, title, saved, releases) }
     }
 }
 
@@ -120,8 +139,8 @@ private fun Header(vm: AppViewModel, title: Title, saved: Boolean, releases: Rel
             Text(title.title, color = Color.White, style = MaterialTheme.typography.displayMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (title.originalTitle != null) Text(title.originalTitle!!, color = KD.textSecondary, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                title.kinopoisk?.let { RatingBadge(it, "КП") }
-                title.imdb?.let { RatingBadge(it, "IMDb") }
+                title.kinopoisk?.let { RatingMark(it, "КП") }
+                title.imdb?.let { RatingMark(it, "IMDb") }
                 Text(listOfNotNull(title.year.takeIf { it > 0 }?.toString(), title.genres.take(4).joinToString(", ").ifBlank { null }, title.country.ifBlank { null }).joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Text(title.description.ifBlank { "Описание пока не найдено." }, color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.85f))
@@ -151,6 +170,31 @@ private fun Cast(people: List<Person>) {
                 }
                 }
             }
+        }
+    }
+}
+
+/** Up to twenty titles that look like [title]: the same section, at least two shared genres (one when it has only one), most in common first, then by rating. */
+private fun similarTo(library: Library, title: Title): List<Title> {
+    val mine = title.genreKeys.toSet()
+    if (mine.isEmpty()) return emptyList()
+    val need = minOf(2, mine.size)
+    return library.items.asSequence()
+        .filter { it.id != title.id && it.section == title.section }
+        .map { it to it.genreKeys.count { key -> key in mine } }
+        .filter { it.second >= need }
+        .sortedWith(compareByDescending<Pair<Title, Int>> { it.second }.thenByDescending { it.first.rating ?: 0.0 })
+        .map { it.first }
+        .take(20)
+        .toList()
+}
+
+@Composable
+private fun Similar(vm: AppViewModel, titles: List<Title>) {
+    Column {
+        Text("Похожее", color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 6.dp))
+        LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 12.dp, bottom = 12.dp)) {
+            items(titles, key = { it.id }) { other -> PosterCard(other, onClick = { vm.open(Screen.Detail(other.id)) }) }
         }
     }
 }

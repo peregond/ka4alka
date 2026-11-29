@@ -18,11 +18,11 @@ object KD {
     val accentFill = Color(0xFF1ABF62)
     val accentInk = Color(0xFF06140F)
     val background = Color(0xFF000000)
-    // Tonal surfaces tinted toward the brand mint, as Material 3 derives them from the accent colour.
-    val surface = Color(0xFF171D1A)
-    val surfaceHigh = Color(0xFF232B27)
-    val secondaryContainer = Color(0xFF1B4A3B)
-    val onSecondaryContainer = Color(0xFFB8F5DF)
+    // Neutral surfaces, as in the Mac app and Apple TV: black page, dark grey tiles; mint is only an accent.
+    val surface = Color(0xFF1C1C1E)
+    val surfaceHigh = Color(0xFF2C2C2E)
+    val secondaryContainer = Color(0xFF163A2E)
+    val onSecondaryContainer = Color(0xFF5BE3B5)
     val hairline = Color(0xFF3A3A3C)
     val text = Color.White
     val textSecondary = Color(0xB3FFFFFF)
