@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -108,14 +109,17 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
     val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
-    // Focus goes into the page after every page change, and again after a dialog closes. The content of a page may appear a moment after the page itself
-    // (lists are worked out off the main thread), and a closed dialog leaves nothing focused; so the step is retried for a few seconds instead of tried once.
-    // The menu is the one place that can always take focus, and from there one step to the right enters the page.
+    // Counts the remote's key presses: the step into the page below gives way as soon as the viewer presses anything themself.
+    val keyStamp = remember { java.util.concurrent.atomic.AtomicInteger() }
+    // Focus goes into the page after every page change, and again after a dialog closes. The content of a page can appear well after the page itself
+    // (the lists are worked out off the main thread, and a slow television needs seconds for it), and a closed dialog leaves nothing focused; so the step is retried
+    // until the page has something to focus, or the viewer takes the remote into their own hands.
     LaunchedEffect(screen, ready, tip, askExit) {
         if (tip || askExit) return@LaunchedEffect
+        val stamp = keyStamp.get()
         delay(400)
         var tries = 0
-        while (!pageFocused && tries < 16) {
+        while (!pageFocused && keyStamp.get() == stamp && tries < 160) {
             if (!anyFocus) {
                 // Nothing holds focus: take the first focusable of the tree (the page comes before the menu in it); the menu itself only if that fails.
                 if (!focusManager.moveFocus(FocusDirection.Next)) runCatching { railEntry.requestFocus() }
@@ -123,12 +127,12 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                 // Focus is in the menu: one step to the right enters the page, once the page has anything to focus.
                 focusManager.moveFocus(FocusDirection.Right)
             }
-            android.util.Log.i("Kachalka", "focus step $tries: anyFocus=$anyFocus pageFocused=$pageFocused railFocused=$railFocused screen=$screen")
             if (pageFocused) break
             delay(250); tries++
         }
+        android.util.Log.i("Kachalka", "focus into the page: pageFocused=$pageFocused after $tries retries on $screen")
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f)).onFocusChanged { anyFocus = it.hasFocus }) {
+    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f)).onFocusChanged { anyFocus = it.hasFocus }.onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) keyStamp.incrementAndGet(); false }) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize()
