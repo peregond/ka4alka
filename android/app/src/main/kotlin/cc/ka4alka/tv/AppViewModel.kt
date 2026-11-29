@@ -144,6 +144,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { delay(6000); syncFavorites() }
     }
 
+    /** The library page's "retry now" button. */
+    fun retryLibrary() { viewModelScope.launch(Dispatchers.IO) { runCatching { app.repository.load() } } }
+
     private fun engineReady(): Boolean = runCatching { app.ensureEngine(); true }.getOrDefault(false)
 
     // ---- navigation

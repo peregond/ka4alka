@@ -84,8 +84,16 @@ private fun ChooseFile(vm: AppViewModel, state: Playback.ChooseFile) {
         item { Text(state.title.title, color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 14.dp)) }
         items(state.files, key = { it.index }) { file ->
             Focusable(onClick = { vm.chooseFile(state, file) }, modifier = Modifier.fillMaxWidth(), focusedScale = 1.02f) { focused ->
+                val plain = file.name.substringAfterLast('/')
+                val label = episodeLabel(plain)
+                // A file the viewer has already been through (or is in the middle of) is marked, so the next episode is easy to find.
+                val seen = vm.position("${state.downloadId}:${file.index}") > 30_000
                 Row(Modifier.fillMaxWidth().background(if (focused) KD.surfaceHigh else KD.surface).padding(horizontal = 22.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(file.name.substringAfterLast('/'), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(label ?: plain, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        if (label != null) Text(plain, color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    if (seen) TagText("Смотрели", color = KD.accent)
                     Text(formatBytes(file.size), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
                     if (file.progress >= 0.999f) TagText("Скачано", color = KD.success) else if (file.progress > 0f) TagText("${(file.progress * 100).toInt()}%")
                 }
@@ -172,4 +180,13 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
             PillButton("Назад", onClick = { vm.back() }, primary = true)
         }
     }
+}
+
+private val seasonEpisode = Regex("(?i)s(\\d{1,2})[ ._-]*e(\\d{1,3})")
+private val crossEpisode = Regex("(?<!\\d)(\\d{1,2})x(\\d{2,3})(?!\\d)")
+
+/** "Сезон 1 · Серия 2" from a file name like Show.S01E02.1080p.mkv or 1x02; null when the name carries no episode number. */
+internal fun episodeLabel(fileName: String): String? {
+    val match = seasonEpisode.find(fileName) ?: crossEpisode.find(fileName) ?: return null
+    return "Сезон ${match.groupValues[1].toInt()} · Серия ${match.groupValues[2].toInt()}"
 }

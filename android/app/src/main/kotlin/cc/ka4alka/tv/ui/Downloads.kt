@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import cc.ka4alka.core.DownloadPhase
 import cc.ka4alka.core.DownloadState
 import cc.ka4alka.tv.AppViewModel
+import cc.ka4alka.tv.Screen
 
 @Composable
 fun DownloadsScreen(vm: AppViewModel) {
@@ -43,7 +45,7 @@ fun DownloadsScreen(vm: AppViewModel) {
     var deleting by remember { mutableStateOf<DownloadState?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text("Загрузки", color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 10.dp)) }
-        if (downloads.isEmpty()) item { Message("Здесь пусто", "Выбери фильм, нажми «Скачать» или «Смотреть» — раздача появится в этом списке и продолжит скачиваться.") }
+        if (downloads.isEmpty()) item { EmptyState(Icons.Filled.Download, "Загрузок пока нет", "Выбери фильм, нажми «Скачать» или «Смотреть» — раздача появится в этом списке и продолжит скачиваться.", actionLabel = "Найти фильм", onAction = { vm.open(Screen.Search) }) }
         items(downloads, key = { it.record.id }) { state ->
             DownloadRow(
                 state,

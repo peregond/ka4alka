@@ -237,3 +237,16 @@ fun LibrarySkeleton() {
         }
     }
 }
+
+/** An empty page: a large icon in a tinted circle, a title, a hint and, when there is something to do about it, a button. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}) {
+    Column(modifier.fillMaxWidth().padding(top = 56.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(112.dp).clip(CircleShape).background(KD.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = KD.accent, modifier = Modifier.size(56.dp))
+        }
+        Text(title, color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+        Text(text, color = KD.textSecondary, style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(0.6f))
+        if (actionLabel != null) PillButton(actionLabel, onClick = onAction, primary = true, modifier = Modifier.padding(top = 10.dp))
+    }
+}
