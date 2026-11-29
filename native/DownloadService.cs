@@ -113,13 +113,14 @@ public sealed partial class DownloadService
         try{return item.Source.StartsWith("magnet:",StringComparison.OrdinalIgnoreCase)?HashKey(MagnetLink.Parse(item.Source).InfoHashes):File.Exists(item.Source)?HashKey(Torrent.Load(item.Source).InfoHashes):null;}
         catch{return null;}
     }
+    // Managers are created streaming-enabled: only those have a StreamProvider, which lets a device on the home network watch a file before it is finished.
     async Task<TorrentManager> Manager(DownloadItem item)
     {
         if(managers.TryGetValue(item.Id,out var current))return current;
         var settings=new TorrentSettingsBuilder{MaximumConnections=60}.ToSettings();
         var manager=item.Source.StartsWith("magnet:",StringComparison.OrdinalIgnoreCase)
-          ? await Engine.AddAsync(MagnetLink.Parse(item.Source),item.Folder,settings)
-          : await Engine.AddAsync(item.Source,item.Folder,settings);
+          ? await Engine.AddStreamingAsync(MagnetLink.Parse(item.Source),item.Folder,settings)
+          : await Engine.AddStreamingAsync(item.Source,item.Folder,settings);
         try
         {
             if(MagnetDiscovery.Fallbacks(item.ReleaseSource,publicTrackers) is {} fallbacks)
