@@ -345,6 +345,14 @@ public sealed partial class DownloadService
             item.Refresh();
         }
     }
+    /// <summary>True while the download is running, so a device on the home network can watch it before it finishes.</summary>
+    public bool CanStream(DownloadItem item)=>!item.Paused&&managers.TryGetValue(item.Id,out var m)&&m.Torrent!=null&&m.Files.Count>0;
+    /// <summary>A seekable stream of one file of a running download; reading it makes the engine fetch the needed pieces first.</summary>
+    public async Task<Stream> OpenStreamAsync(DownloadItem item,int index)
+    {
+        if(!managers.TryGetValue(item.Id,out var manager)||manager.Torrent==null||index<0||index>=manager.Files.Count)throw new InvalidOperationException("The download is not running.");
+        return await manager.StreamProvider.CreateStreamAsync(manager.Files[index],true);
+    }
     static void SnapshotFiles(DownloadItem item,TorrentManager manager)
     {
         if(manager.Files.Count>0)item.Files=manager.Files.Select(f=>new DownloadFile(f.Path,f.DownloadCompleteFullPath,f.DownloadIncompleteFullPath,f.Length,f.BitField.PercentComplete)).ToList();

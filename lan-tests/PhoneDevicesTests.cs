@@ -21,7 +21,8 @@ static class PhoneDevicesTests
         var movie=Path.Combine(directory,"movie.mkv");var bytes=new byte[300_000];new Random(5).NextBytes(bytes);File.WriteAllBytes(movie,bytes);
         var time=new Clock();int checks=0;
         void Check(bool ok,string what){if(!ok)throw new Exception("phone devices: "+what);checks++;Console.WriteLine("PASS: phone devices "+what);}
-        MediaFile? Resolve(string id,int index)=>id=="abc123"&&index==0?new(movie,"video/x-matroska"):null;
+        // "live" stands for a file still downloading: it has no finished file on disk, only a stream the engine opens.
+        MediaFile? Resolve(string id,int index)=>id=="abc123"&&index==0?new(movie,"video/x-matroska"):id=="live"&&index==0?new(Path.Combine(directory,"missing.mkv"),"video/x-matroska",()=>Task.FromResult<Stream>(new MemoryStream(bytes))):null;
         try
         {
             string token;
@@ -71,6 +72,10 @@ static class PhoneDevicesTests
                 using (var part=await Media("/media/abc123/0",token,1000,1999))
                 {
                     Check(part.StatusCode==HttpStatusCode.PartialContent&&part.Content.Headers.ContentRange?.ToString()=="bytes 1000-1999/300000"&&(await part.Content.ReadAsByteArrayAsync()).AsSpan().SequenceEqual(bytes.AsSpan(1000,1000)),"a range is served as 206 with the right bytes");
+                }
+                using (var live=await Media("/media/live/0",token,2000,2999))
+                {
+                    Check(live.StatusCode==HttpStatusCode.PartialContent&&(await live.Content.ReadAsByteArrayAsync()).AsSpan().SequenceEqual(bytes.AsSpan(2000,1000)),"a file that is still downloading is served from the engine's stream, with ranges");
                 }
                 using (var tail=await Media("/media/abc123/0",token,299_000,null)){Check((await tail.Content.ReadAsByteArrayAsync()).Length==1000,"an open-ended range reads to the end");}
                 using (var beyond=await Media("/media/abc123/0",token,400_000,null)){Check(beyond.StatusCode==HttpStatusCode.RequestedRangeNotSatisfiable,"a range past the end is refused");}

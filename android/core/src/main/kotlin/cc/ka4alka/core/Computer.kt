@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit
 /** An error to show to the user as is (the computer's own message when it sent one). */
 class ComputerException(message: String, val unauthorized: Boolean = false) : IOException(message)
 
-data class ComputerFile(val index: Int, val name: String, val size: Long, val complete: Boolean)
+/** [streamable]: the file is still downloading but the computer can already hand it over piece by piece, so it can be watched now. */
+data class ComputerFile(val index: Int, val name: String, val size: Long, val complete: Boolean, val streamable: Boolean = false, val progress: Double = 0.0)
 
 data class ComputerDownload(
     val id: String, val title: String, val status: String, val statusKind: String, val progress: Double,
@@ -125,7 +126,7 @@ class ComputerClient(val host: String, val port: Int = PORT, var token: String? 
         ((post("/api/files", """{"id":"${downloadId.filter { it.isLetterOrDigit() }}"}""")["items"] as? JsonArray) ?: JsonArray(emptyList())).mapNotNull { row ->
             val o = row as? JsonObject ?: return@mapNotNull null
             val index = (o["index"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: return@mapNotNull null
-            ComputerFile(index, (o["name"] as? JsonPrimitive)?.contentOrNull.orEmpty(), (o["size"] as? JsonPrimitive)?.doubleOrNull?.toLong() ?: 0, (o["complete"] as? JsonPrimitive)?.booleanOrNull ?: false)
+            ComputerFile(index, (o["name"] as? JsonPrimitive)?.contentOrNull.orEmpty(), (o["size"] as? JsonPrimitive)?.doubleOrNull?.toLong() ?: 0, (o["complete"] as? JsonPrimitive)?.booleanOrNull ?: false, (o["streamable"] as? JsonPrimitive)?.booleanOrNull ?: false, (o["progress"] as? JsonPrimitive)?.doubleOrNull ?: 0.0)
         }
 
     /** Opens a ranged read of one of the computer's files; the caller closes the socket. Returns the socket and the stream at the first byte. */

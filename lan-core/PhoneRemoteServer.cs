@@ -11,7 +11,9 @@ namespace Kachalka.Lan;
 public sealed record RememberedDevice(string Id, string Name, string Hash, DateTimeOffset Created, DateTimeOffset Expires, DateTimeOffset LastSeen);
 
 /// <summary>A file the server may stream to a paired device; the resolver decides which files exist, never the request.</summary>
-public sealed record MediaFile(string Path, string ContentType);
+/// <summary>A file a paired device may play. A finished file is read from <see cref="Path"/>; a file still downloading comes from <see cref="OpenAsync"/>,
+/// a seekable stream whose reads wait for the pieces they need (the torrent engine fetches those first), so the device can watch while the computer downloads.</summary>
+public sealed record MediaFile(string Path, string ContentType, Func<Task<Stream>>? OpenAsync = null);
 
 /// <summary>Opt-in, local-subnet-only browser access. Credentials exist only in memory.</summary>
 public sealed class PhoneRemoteServer : IAsyncDisposable
@@ -305,10 +307,14 @@ public sealed class PhoneRemoteServer : IAsyncDisposable
         { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
         MediaFile? file;
         try { file = media(parts[2], index); } catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException) { file = null; }
-        if (file == null || !File.Exists(file.Path)) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
-        FileStream input;
-        try { input = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
+        if (file == null || (file.OpenAsync == null && !File.Exists(file.Path))) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
+        Stream input;
+        try
+        {
+            input = file.OpenAsync != null ? await file.OpenAsync()
+                : new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { await Respond(stream, 404, "text/plain", "Not found", timeout.Token); return; }
         await using (input)
         {
             var size = input.Length;

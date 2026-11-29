@@ -127,8 +127,8 @@ fun ComputerScreen(vm: AppViewModel) {
                         LinearProgressIndicator(progress = { (row.progress / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = KD.accent, trackColor = KD.surfaceHigh)
                         Text(listOf(row.status, "${row.progress.toInt()}%", if (row.downloadRate > 0) formatSpeed(row.downloadRate.toInt()) else "").filter { it.isNotBlank() }.joinToString(" · "), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (row.complete) PillButton("Смотреть", onClick = { vm.watchOnComputer(row) }, icon = Icons.Filled.PlayArrow, primary = true)
-                    else RoundButton(if (row.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (row.paused) "Продолжить" else "Пауза", onClick = { vm.computerControl(row.id, !row.paused) })
+                    if (row.complete || (!row.paused && row.progress > 0.5)) PillButton("Смотреть", onClick = { vm.watchOnComputer(row) }, icon = Icons.Filled.PlayArrow, primary = true)
+                    if (!row.complete) RoundButton(if (row.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (row.paused) "Продолжить" else "Пауза", onClick = { vm.computerControl(row.id, !row.paused) })
                 }
             }
         } else {

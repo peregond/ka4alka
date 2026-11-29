@@ -100,7 +100,7 @@ public sealed class PhoneRemoteCatalog(DownloadService downloads, Preferences pr
                 }).ToArray()};
             case "files":
                 var owner=downloads.Items.FirstOrDefault(x=>x.Id==S(p,"id"))??throw new ArgumentException("Unknown download.");
-                return new{items=owner.Files.Select((file,index)=>new{index,name=file.Name,size=file.Size,complete=file.Progress>=100&&File.Exists(file.FullPath)}).Where(x=>VideoFile(x.name)).Take(500).ToArray()};
+                return new{items=owner.Files.Select((file,index)=>new{index,name=file.Name,size=file.Size,complete=file.Progress>=100&&File.Exists(file.FullPath),progress=Math.Clamp(file.Progress,0,100),streamable=downloads.CanStream(owner)&&file.Progress<100}).Where(x=>VideoFile(x.name)).Take(500).ToArray()};
             case "saved":
                 return SyncFavorites(p);
             default:throw new ArgumentException("Unknown phone operation.");
@@ -122,7 +122,9 @@ public sealed class PhoneRemoteCatalog(DownloadService downloads, Preferences pr
         var item=downloads.Items.FirstOrDefault(x=>x.Id==downloadId);
         if(item==null||index<0||index>=item.Files.Count)return null;
         var file=item.Files[index];
-        if(!VideoFile(file.Name)||file.Progress<100||string.IsNullOrWhiteSpace(file.FullPath))return null;
+        if(!VideoFile(file.Name)||string.IsNullOrWhiteSpace(file.FullPath))return null;
+        // A file still arriving is played through the engine's own stream, which fetches the pieces being asked for first.
+        if(file.Progress<100)return downloads.CanStream(item)?new MediaFile(file.FullPath,ContentType(file.Name),()=>downloads.OpenStreamAsync(item,index)):null;
         try{DownloadFiles.ValidatePath(item.Folder,file.FullPath);}catch(IOException){return null;}
         return File.Exists(file.FullPath)?new MediaFile(file.FullPath,ContentType(file.Name)):null;
     }
