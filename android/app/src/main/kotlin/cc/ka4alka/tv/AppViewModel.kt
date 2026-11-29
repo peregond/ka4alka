@@ -132,6 +132,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch { autoCheckUpdates() }
+        // The first load starts with the app (see KachalkaApp). If it failed — no network and no saved copy — try again on every start of the screen and every 20 seconds, as the page promises.
+        viewModelScope.launch {
+            while (true) {
+                if (library.value is LibraryState.Failed) runCatching { app.repository.load() }
+                delay(20_000)
+            }
+        }
         viewModelScope.launch { showLinkTipAtStart() }
         viewModelScope.launch { pollComputer() }
         viewModelScope.launch { delay(6000); syncFavorites() }

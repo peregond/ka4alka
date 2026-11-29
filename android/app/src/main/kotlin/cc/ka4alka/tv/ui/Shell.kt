@@ -108,7 +108,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
-            Modifier.fillMaxSize().padding(start = 84.dp)
+            Modifier.fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus }
                 .onKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && !railFocused) {
@@ -134,7 +134,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Computer -> ComputerScreen(vm)
-                    else -> Message("Нет связи с библиотекой", state.reason + "\nПроверь интернет — каталог загрузится сам, когда связь появится. Перезапусти приложение, чтобы попробовать сразу.")
+                    else -> Message("Нет связи с библиотекой", state.reason + "\nПроверь интернет — каталог загрузится сам, когда связь появится. Перезапусти приложение, чтобы попробовать сразу.", Modifier.padding(start = 56.dp + LEFT_INSET, end = 56.dp, top = 56.dp))
                 }
                 is LibraryState.Ready -> when (screen) {
                     Screen.Home -> HomeScreen(vm, state.library)

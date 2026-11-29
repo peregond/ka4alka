@@ -66,7 +66,7 @@ fun BrowseScreen(vm: AppViewModel, library: Library, section: Section) {
     val items = remember(library, section, genre) { Shelves.browse(library, section, genre) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp), state = memory.grid("browse:${section.name}:${genre ?: ""}"), modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
+        contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -89,7 +89,7 @@ fun SavedScreen(vm: AppViewModel, library: Library) {
     val items = remember(library, saved) { library.items.filter { it.id in saved } }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp), state = LocalPageMemory.current.grid("saved"), modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
+        contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { Text("Сохранённое", color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 8.dp)) }
@@ -112,7 +112,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp), state = memory.grid("search"), modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 36.dp, bottom = 60.dp),
+        contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 36.dp, bottom = 60.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
