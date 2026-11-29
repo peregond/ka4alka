@@ -82,6 +82,8 @@ data class Title(
     val ratingSource: String? get() = if (kinopoisk != null) "КП" else if (imdb != null) "IMDb" else null
     internal val searchTitle: String = TextNorm.fold(title)
     internal val searchOriginal: String = TextNorm.fold(originalTitle.orEmpty())
+    /** Names of the cast and directors, folded like the titles, so a search by an actor's name finds their films. */
+    internal val searchPeople: List<String> = (cast + directors).map { TextNorm.fold(it.name) }
 }
 
 class Library(val items: List<Title>, val generatedAtUtc: String) {
