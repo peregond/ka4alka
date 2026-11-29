@@ -42,7 +42,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -102,44 +101,12 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     var wantRail by remember { mutableStateOf(false) }
     // A page with nothing to focus (an empty list) leaves the menu as the only way on, so the menu is then always reachable.
     var pageFocused by remember { mutableStateOf(false) }
-    // Whether anything at all holds focus: a closed dialog or a page that was still empty leaves nothing focused, and only then is focus put on the menu.
-    var anyFocus by remember { mutableStateOf(false) }
     val railEntry = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
-    val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
-    // Counts the remote's key presses: the step into the page below gives way as soon as the viewer presses anything themself.
-    val keyStamp = remember { java.util.concurrent.atomic.AtomicInteger() }
-    // Focus goes into the page after every page change, and again after a dialog closes. The content of a page can appear well after the page itself
-    // (the lists are worked out off the main thread, and a slow television needs seconds for it), and a closed dialog leaves nothing focused; so the step is retried
-    // until the page has something to focus, or the viewer takes the remote into their own hands.
-    LaunchedEffect(screen, ready, tip, askExit) {
-        if (tip || askExit) return@LaunchedEffect
-        val stamp = keyStamp.get()
-        delay(400)
-        var tries = 0
-        var stuck = 0
-        while (!pageFocused && keyStamp.get() == stamp && tries < 160) {
-            if (!anyFocus) {
-                // Nothing holds focus: take the first focusable of the tree (the page comes before the menu in it); the menu itself only if that fails.
-                if (!focusManager.moveFocus(FocusDirection.Next)) runCatching { railEntry.requestFocus() }
-            } else if (!focusManager.moveFocus(FocusDirection.Right)) {
-                // Focus is in the menu and a step to the right finds nothing (the page may still be empty, or its first item is not to the right of this menu item):
-                // after a while start over from the top of the tree, whose first focusable is the first item of the page. An empty page just gives the focus back to the menu.
-                stuck++
-                if (stuck % 6 == 0) {
-                    android.util.Log.i("Kachalka", "focus: no step to the right after $stuck tries on $screen, starting from the top")
-                    focusManager.clearFocus(force = true)
-                    focusManager.moveFocus(FocusDirection.Next)
-                }
-            }
-            if (pageFocused) break
-            delay(250); tries++
-        }
-        android.util.Log.i("Kachalka", "focus into the page: pageFocused=$pageFocused after $tries retries on $screen")
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f)).onFocusChanged { anyFocus = it.hasFocus }.onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) keyStamp.incrementAndGet(); false }) {
+    LaunchedEffect(screen, ready) { delay(500); if (railFocused) focusManager.moveFocus(FocusDirection.Right) }
+    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize()
@@ -186,6 +153,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
             }
         }
         if (askExit) ExitDialog(onStay = onStay, onLeave = onExit)
+        val tip by vm.linkTip.collectAsStateWithLifecycleCompat()
         if (tip) LinkTipDialog(vm)
         val computer by vm.computer.collectAsStateWithLifecycleCompat()
         val note = computer.message
