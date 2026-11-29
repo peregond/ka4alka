@@ -54,12 +54,14 @@ val LocalPageMemory = staticCompositionLocalOf { PageMemory() }
 @Composable
 fun <T : Any> rememberOffMain(library: Library, key: String, compute: () -> T): T? {
     val memory = LocalPageMemory.current
-    val state = produceState(memory.computed<T>(library, key), library, key) {
-        if (value == null) {
+    val cached = memory.computed<T>(library, key)
+    // The produced value carries the library and key it was made for; one made for an earlier key is never shown for the current one.
+    val produced = produceState<Triple<Library, String, T>?>(null, library, key) {
+        if (cached == null) {
             val result = withContext(Dispatchers.Default) { compute() }
             memory.store(library, key, result)
-            value = result
+            value = Triple(library, key, result)
         }
-    }
-    return state.value
+    }.value
+    return cached ?: produced?.takeIf { it.first === library && it.second == key }?.third
 }
