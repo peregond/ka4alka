@@ -129,7 +129,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
         try { speech.launch(intent); voiceNote = null }
         catch (e: Exception) { voiceNote = "На этом телевизоре нет голосового ввода. Включи Google Ассистент или голосовую клавиатуру в настройках системы." }
     }
-    val popular = remember(library) { Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) }
+    val popular = remember(library, section) { if (section == null) Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) else Shelves.browse(library, section, null).take(14) }
     LaunchedEffect(query, section, library) {
         delay(200)
         results = withContext(Dispatchers.Default) { Search.run(library.items, query, 90, section) }

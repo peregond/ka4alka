@@ -87,13 +87,15 @@ private fun ChooseFile(vm: AppViewModel, state: Playback.ChooseFile) {
                 val plain = file.name.substringAfterLast('/')
                 val label = episodeLabel(plain)
                 // A file the viewer has already been through (or is in the middle of) is marked, so the next episode is easy to find.
-                val seen = vm.position("${state.downloadId}:${file.index}") > 30_000
+                val fileKey = "${state.downloadId}:${file.index}"
+                val watched = vm.isWatched(fileKey)
+                val started = !watched && vm.position(fileKey) > 30_000
                 Row(Modifier.fillMaxWidth().background(if (focused) KD.surfaceHigh else KD.surface).padding(horizontal = 22.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(label ?: plain, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         if (label != null) Text(plain, color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    if (seen) TagText("Смотрели", color = KD.accent)
+                    if (watched) TagText("Просмотрено", color = KD.success) else if (started) TagText("Начато", color = KD.accent)
                     Text(formatBytes(file.size), color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
                     if (file.progress >= 0.999f) TagText("Скачано", color = KD.success) else if (file.progress > 0f) TagText("${(file.progress * 100).toInt()}%")
                 }
@@ -131,7 +133,7 @@ private fun BoxScope.VideoPlayer(vm: AppViewModel, state: Playback.Playing) {
         }
         player.addListener(listener)
         onDispose {
-            vm.saveProgress(state, if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition, player.duration.coerceAtLeast(0))
+            vm.saveProgress(state, if (player.playbackState == Player.STATE_ENDED) player.duration.coerceAtLeast(0) else player.currentPosition, player.duration.coerceAtLeast(0))
             player.removeListener(listener)
             player.release()
         }
