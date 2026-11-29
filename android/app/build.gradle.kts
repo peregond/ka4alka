@@ -22,7 +22,12 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            // R8 drops what the app never calls (the extended icon set alone is most of the file) and compiles the rest tighter: a smaller download, a faster start.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
