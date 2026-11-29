@@ -153,7 +153,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(Modifier.bleed(56.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
+                LazyRow(Modifier.bleed(56.dp), state = memory.list("search:popular"), horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = 56.dp + LEFT_INSET, end = 56.dp, top = 8.dp, bottom = 8.dp)) {
                     items(popular, key = { it.id }) { title -> PosterCard(title, onClick = { vm.open(Screen.Detail(title.id)) }, page = "search", group = "popular") }
                 }
             }
