@@ -1,5 +1,10 @@
 package cc.ka4alka.tv.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -107,6 +113,22 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
     val query = memory.searchQuery
     val section = memory.searchSection
     var results by remember { mutableStateOf(memory.searchResults) }
+    // Voice input goes through the system's own recogniser (Google's on Android TV): the same panel as the remote's microphone, no permission needed here.
+    var voiceNote by remember { mutableStateOf<String?>(null) }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrEmpty()) { memory.searchQuery = heard; voiceNote = null }
+    }
+    val startVoice = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Назови фильм или сериал")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try { speech.launch(intent); voiceNote = null }
+        catch (e: Exception) { voiceNote = "На этом телевизоре нет голосового ввода. Включи Google Ассистент или голосовую клавиатуру в настройках системы." }
+    }
     val popular = remember(library) { Shelves.home(library).firstOrNull()?.items.orEmpty().take(14) }
     LaunchedEffect(query, section, library) {
         delay(200)
@@ -137,7 +159,9 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    RoundButton(Icons.Filled.Mic, "Голосовой ввод", onClick = startVoice)
                 }
+                voiceNote?.let { Text(it, color = KD.warning, style = MaterialTheme.typography.bodyMedium) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Chip("Всё", section == null, { memory.searchSection = null })
                     Chip("Фильмы", section == Section.Movies, { memory.searchSection = Section.Movies })
@@ -149,7 +173,7 @@ fun SearchScreen(vm: AppViewModel, library: Library) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Популярное сейчас", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                    Text("Или введи название по-русски или по-английски; голосовой ввод работает через микрофон на пульте.", color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Введи название по-русски или по-английски, а чтобы продиктовать, нажми на микрофон справа от строки.", color = KD.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
