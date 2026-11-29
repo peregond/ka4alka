@@ -105,8 +105,16 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
     LaunchedEffect(wantRail) { if (wantRail) runCatching { railEntry.requestFocus() } }
     val railProgress by androidx.compose.animation.core.animateFloatAsState(if (railFocused) 1f else 0f, label = "railProgress")
     val ready = library is LibraryState.Ready
-    LaunchedEffect(screen, ready) { delay(500); if (railFocused) focusManager.moveFocus(FocusDirection.Right) }
-    Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.radialGradient(listOf(Color(0x2E5BE3B5), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1500f))) {
+    // The page's content may appear a moment after the page itself (lists are computed off the main thread), so the step into the page is retried for a few seconds instead of tried once.
+    LaunchedEffect(screen, ready) {
+        delay(400)
+        var tries = 0
+        while (railFocused && tries < 16) {
+            if (focusManager.moveFocus(FocusDirection.Right)) break
+            delay(250); tries++
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         // While the menu is open the page slides aside, shrinks a little and dims.
         Box(
             Modifier.fillMaxSize()
@@ -127,10 +135,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         ) {
             PageEnter(Pair(screen, ready)) {
             when (val state = library) {
-                LibraryState.Loading -> Box(Modifier.fillMaxSize()) {
-                    LibrarySkeleton()
-                    Text("Загружаем библиотеку…", color = KD.textSecondary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
-                }
+                LibraryState.Loading -> Splash("Загружаем библиотеку…")
                 is LibraryState.Failed -> when (screen) {
                     Screen.Settings -> SettingsScreen(vm)
                     Screen.Downloads -> DownloadsScreen(vm)
@@ -146,7 +151,8 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
                     Screen.Downloads -> DownloadsScreen(vm)
                     Screen.Computer -> ComputerScreen(vm)
                     Screen.Settings -> SettingsScreen(vm)
-                    is Screen.Detail -> DetailScreen(vm, state.library, screen.id)
+                    // Keyed by the title: a title opened from another one's "Похожее" row starts at its own top, not at the scroll position of the page it replaces.
+                    is Screen.Detail -> androidx.compose.runtime.key(screen.id) { DetailScreen(vm, state.library, screen.id) }
                     Screen.Player -> Unit
                 }
             }
@@ -159,7 +165,7 @@ private fun ShellContent(vm: AppViewModel, askExit: Boolean, onStay: () -> Unit,
         val note = computer.message
         if (note != null && screen !is Screen.Computer) {
             LaunchedEffect(note) { delay(5000); vm.clearComputerMessage() }
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2232B27)).padding(horizontal = 28.dp, vertical = 16.dp)) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF22C2C2E)).padding(horizontal = 28.dp, vertical = 16.dp)) {
                 Text(note, color = Color.White, style = MaterialTheme.typography.titleSmall)
             }
         }
@@ -176,7 +182,7 @@ private fun Rail(vm: AppViewModel, current: Screen, open: Boolean, enabled: Bool
     Box(
         Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxHeight().width(width)
             .clip(RoundedCornerShape(32.dp))
-            .background(if (open) Color(0xF2171D1A) else Color.Transparent)
+            .background(if (open) Color(0xF21C1C1E) else Color.Transparent)
             .onFocusChanged { onFocus(it.hasFocus) },
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -205,11 +211,11 @@ private fun RailItem(vm: AppViewModel, item: Destination, current: Screen, open:
     val target = if (entry != null) Modifier.focusRequester(entry) else Modifier
     Focusable(onClick = { vm.open(item.screen) }, modifier = Modifier.fillMaxWidth().height(52.dp).focusProperties { canFocus = enabled }.then(target), shape = RoundedCornerShape(26.dp), focusedScale = 1.0f, ring = false) { focused ->
         Row(
-            Modifier.fillMaxSize().background(if (focused) KD.accent else if (selected && open) KD.secondaryContainer else Color.Transparent).padding(horizontal = 14.dp),
+            Modifier.fillMaxSize().background(if (focused) Color.White else if (selected && open) KD.secondaryContainer else Color.Transparent).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Icon(item.icon, item.label, tint = if (focused) KD.accentInk else if (selected) KD.accent else Color.White, modifier = Modifier.size(28.dp))
-            if (open) Text(item.label, color = if (focused) KD.accentInk else if (selected) KD.onSecondaryContainer else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Icon(item.icon, item.label, tint = if (focused) Color.Black else if (selected) KD.accent else Color.White, modifier = Modifier.size(28.dp))
+            if (open) Text(item.label, color = if (focused) Color.Black else if (selected) KD.onSecondaryContainer else Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
     }
 }

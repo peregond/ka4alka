@@ -75,7 +75,11 @@ private fun DownloadRow(state: DownloadState, onWatch: () -> Unit, onToggle: () 
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(KD.surface).padding(18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Poster(state.record.poster, Modifier.width(76.dp).height(114.dp), RoundedCornerShape(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(state.record.title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(state.record.title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                // The share done, large and plain: the first thing one looks for on this page.
+                if (state.phase == DownloadPhase.Downloading || state.phase == DownloadPhase.Paused) Text("${(state.progress * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            }
             Text(state.record.releaseTitle, color = KD.textTertiary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = KD.accent, trackColor = KD.surfaceHigh)
             Text(statusLine(state), color = if (state.phase == DownloadPhase.Error) KD.danger else KD.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
